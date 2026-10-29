@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Double-tap Command key detection for quick summon
     private let commandTapDetector = CommandDoubleTapDetector()
     private var commandKeyMonitor: Any?
+    /// Sees the presses in Propr's own windows, which the global monitor never does.
+    /// Only onboarding's practice acts on them.
+    private var commandKeyLocalMonitor: Any?
 
     // Lazily-created windows presented manually via NSWindow + NSHostingView.
     // This is required for reliable "Settings..." / "Manage Models..." and first-launch
@@ -126,6 +129,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSEvent.removeMonitor(commandKeyMonitor)
         }
         commandKeyMonitor = nil
+        if let commandKeyLocalMonitor {
+            NSEvent.removeMonitor(commandKeyLocalMonitor)
+        }
+        commandKeyLocalMonitor = nil
     }
 
     private func setupDoubleCommandHotkey() {
@@ -143,19 +150,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         //
         // Key presses and clicks are watched too: they are what tell a ⌘ tap apart
         // from ⌘ used in a shortcut such as ⌘C or ⌘-click.
+        let mask: NSEvent.EventTypeMask = [
+            .flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+        ]
         commandKeyMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown],
+            matching: mask,
             handler: AppDelegate.handleCommandHotkeyEvent
+        )
+        commandKeyLocalMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: mask,
+            handler: AppDelegate.handleLocalCommandHotkeyEvent
         )
     }
 
     /// Runs on AppKit's event-monitor callback. Nonisolated by declaration, so no
     /// actor-isolation check is emitted at its entry.
     nonisolated private static func handleCommandHotkeyEvent(_ event: NSEvent) {
+        forwardCommandHotkeyEvent(event, onlyForPractice: false)
+    }
+
+    /// The same, for Propr's own windows. Ignored unless onboarding's practice is
+    /// the key window, so a double ⌘ in Settings or the Lookup panel still does
+    /// nothing, as it always has.
+    nonisolated private static func handleLocalCommandHotkeyEvent(_ event: NSEvent) -> NSEvent? {
+        forwardCommandHotkeyEvent(event, onlyForPractice: true)
+        return event
+    }
+
+    nonisolated private static func forwardCommandHotkeyEvent(_ event: NSEvent, onlyForPractice: Bool) {
         // Read only Sendable values; the NSEvent itself must not be carried into the
         // task. keyCode is only valid on keyboard events, so mouse events skip it.
         guard event.type == .flagsChanged else {
             Task { @MainActor in
+                guard !onlyForPractice || PracticeField.active != nil else { return }
                 AppDelegate.shared?.commandTapDetector.interrupt()
             }
             return
@@ -167,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Enqueue onto the main actor. Creating a Task does not ask the runtime which
         // executor we are currently on, which is the call that was failing.
         Task { @MainActor in
+            guard !onlyForPractice || PracticeField.active != nil else { return }
             AppDelegate.shared?.handleCommandFlagsChanged(keyCode: keyCode, flags: flags, at: time)
         }
     }
@@ -185,6 +213,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func summonFloatingBar() {
         searchGeneration += 1
         searchPanelController.hide()
+        if let practice = PracticeField.active {
+            floatingBarController.summon(into: practice)
+            PracticeField.didRefine()
+            return
+        }
         floatingBarController.summonForCurrentFocus()
     }
 
@@ -196,6 +229,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let triggers = SearchTriggerService(
             onFn: { [weak self] in
                 guard let self else { return }
+                if let practice = PracticeField.active {
+                    self.lookUp(inPractice: practice)
+                    return
+                }
                 SelectionCaptureService.shared.clearPreClickSelection()
                 let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
                 self.summonSearch(pid: pid, gestureID: nil, near: nil)
@@ -212,6 +249,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         triggers.isForceClickEnabled = { TriggerPreferences.forceClickLookupEnabled }
         searchTriggerService = triggers
         triggers.start()
+    }
+
+    /// Onboarding's practice: the selection comes straight from Propr's own text
+    /// view rather than through Accessibility, and the real panel opens under it.
+    private func lookUp(inPractice view: NSTextView) {
+        searchGeneration += 1
+        let selection = PracticeField.selection(in: view)
+        floatingBarController.hide()
+        searchPanelController.show(query: selection.text, near: selection.point)
+        PracticeField.didLookUp()
     }
 
     private func summonSearch(pid: pid_t, gestureID: UUID?, near point: CGPoint?) {

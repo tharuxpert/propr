@@ -1,21 +1,21 @@
 import AppKit
 @preconcurrency import ApplicationServices
 
-// The Accessibility write path: streams the reply straight into the focused field.
+// The direct write path: streams the reply straight into the field, through
+// Accessibility or into one of Propr's own text views.
 extension FloatingBarController {
-    func applyWithAccessibilityStreaming(
+    func applyWithDirectStreaming(
         originalText: String,
         instruction: String,
         history: [RefinementTurn],
         selection: ModelSelection,
         apiKey: String,
         intent: RefineIntent,
-        element: AXUIElement,
+        writer: any TextFieldWriter,
         replaceSelectionOnly: Bool,
         previousRevision: AppliedRevision?,
         onWillWrite: () -> Void
     ) async throws -> CursorMarkedText? {
-        let writer = AXTextWriter(element: element)
         var wroteAnything = false
         var writtenText = ""
 

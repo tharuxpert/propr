@@ -14,7 +14,9 @@ final class FloatingPanel: NSPanel {
 // content and placing it on screen. Separated from the refine/apply logic, which is
 // what the controller itself is about.
 extension FloatingBarController {
-    func showCentered(for snapshot: FieldSnapshot) {
+    /// - Parameter localTarget: a text view inside Propr to write into, in place of
+    ///   the focused field of another app.
+    func showCentered(for snapshot: FieldSnapshot, localTarget: LocalTextWriter? = nil) {
         print("[Propr Bar] summon — showing centered for \(snapshot.appName)")
 
         // Fresh ID so SwiftUI recreates the view and resets all @State (prompt, hasApplied, etc.)
@@ -25,10 +27,17 @@ extension FloatingBarController {
         conversation = []
         lastApplyUndo = nil
 
-        applyTargetElement = captureCurrentFocusedElement()
-        applyTargetPID = resolveTargetPID(from: applyTargetElement, fallback: snapshot.pid)
-        applyStrategy = strategy(
-            for: applyTargetElement, role: snapshot.role, appName: snapshot.appName)
+        localApplyTarget = localTarget
+        if localTarget != nil {
+            applyTargetElement = nil
+            applyTargetPID = snapshot.pid
+            applyStrategy = .direct
+        } else {
+            applyTargetElement = captureCurrentFocusedElement()
+            applyTargetPID = resolveTargetPID(from: applyTargetElement, fallback: snapshot.pid)
+            applyStrategy = strategy(
+                for: applyTargetElement, role: snapshot.role, appName: snapshot.appName)
+        }
         let selectedText = snapshot.selectedText?.isEmpty == false ? snapshot.selectedText! : ""
         fallbackReplacesExistingInput = selectedText.isEmpty && !snapshot.fullText.isEmpty
         logTarget(snapshot: snapshot)
@@ -143,6 +152,11 @@ extension FloatingBarController {
     }
 
     func centerPanel(size: NSSize) {
+        if let origin = originBelowLocalTarget(size: size) {
+            panel?.setFrame(NSRect(origin: origin, size: size), display: true)
+            return
+        }
+
         guard let screen = NSScreen.main else {
             panel?.setFrame(NSRect(origin: .zero, size: size), display: true)
             return
@@ -155,6 +169,24 @@ extension FloatingBarController {
         )
 
         panel?.setFrame(NSRect(origin: origin, size: size), display: true)
+    }
+
+    /// Under the window of a text view inside Propr, so the bar does not cover the
+    /// practice it is working on. It grows downward, away from that window. Nil when
+    /// there is no such target, or no room beneath it.
+    private func originBelowLocalTarget(size: NSSize) -> CGPoint? {
+        guard let window = localApplyTarget?.textView?.window,
+            let screen = window.screen ?? NSScreen.main
+        else { return nil }
+
+        let gap: CGFloat = 16
+        let bounds = screen.visibleFrame
+        let top = window.frame.minY - gap
+        // Room for the bar plus some of its growth (an answer or an error).
+        guard top - size.height - 120 >= bounds.minY else { return nil }
+
+        let x = min(max(window.frame.midX - size.width / 2, bounds.minX), bounds.maxX - size.width)
+        return CGPoint(x: x, y: top - size.height)
     }
 
     func ensurePanelExists() {

@@ -30,8 +30,8 @@ extension FloatingBarController {
 
     func applyUndo(_ undo: ApplyUndo) async throws {
         switch undo {
-        case .restoreField(let element, let before):
-            AXTextWriter(element: element).restore(before)
+        case .restoreField(let writer, let before):
+            writer.restore(before)
 
         case .keystrokes(let pid, let keystrokeUndo, let cursorTrailingCharacters):
             await reverseKeystrokeApply(

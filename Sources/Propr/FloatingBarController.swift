@@ -3,7 +3,9 @@ import AppKit
 import Combine
 import SwiftUI
 enum TextApplyStrategy: Equatable {
-    case accessibility
+    /// Written straight into the field by a `TextFieldWriter`: through Accessibility
+    /// in another app, or into one of Propr's own text views.
+    case direct
     case clipboardPaste
 }
 
@@ -12,8 +14,8 @@ enum TextApplyStrategy: Equatable {
 /// Replaces three loose properties that encoded two modes by convention ("the element
 /// is nil but the pid is not" meant "send ⌘Z"), which would not have survived a third.
 enum ApplyUndo {
-    /// Put a field back through Accessibility, exactly as it was before the apply.
-    case restoreField(element: AXUIElement, before: AXTextWriter.FieldState)
+    /// Put a field back through its writer, exactly as it was before the apply.
+    case restoreField(writer: any TextFieldWriter, before: TextFieldState)
     /// Reverse typed keystrokes in the given process, by ⌘Z or by Backspace.
     case keystrokes(pid: pid_t, KeystrokeUndo, cursorTrailingCharacters: Int)
     /// Replace the current fallback result with the previous session result.
@@ -87,6 +89,8 @@ final class FloatingBarController {
     var applyTargetElement: AXUIElement?
     var applyTargetPID: pid_t = 0
     var applyStrategy: TextApplyStrategy = .clipboardPaste
+    /// Set instead of the AX target when the bar works on a text view inside Propr.
+    var localApplyTarget: LocalTextWriter?
 
     /// Snapshot the bar is currently showing for (drives the header + preview).
     var currentSnapshot: FieldSnapshot?
@@ -128,13 +132,16 @@ final class FloatingBarController {
     /// PID with our own. Apps whose editors expose no AX element (including ChatGPT)
     /// must keep using the frontmost-app PID resolved at summon time.
     func capturedTargetForApply() -> (
-        element: AXUIElement?, pid: pid_t, strategy: TextApplyStrategy
+        writer: (any TextFieldWriter)?, pid: pid_t, strategy: TextApplyStrategy
     ) {
-        let element = applyTargetElement
+        if let localApplyTarget {
+            return (writer: localApplyTarget, pid: applyTargetPID, strategy: .direct)
+        }
+        let writer = applyTargetElement.map(AXTextWriter.init(element:))
         return (
-            element: element,
+            writer: writer,
             pid: applyTargetPID,
-            strategy: element == nil ? .clipboardPaste : applyStrategy
+            strategy: writer == nil ? .clipboardPaste : applyStrategy
         )
     }
 
@@ -182,6 +189,13 @@ final class FloatingBarController {
         panel?.orderOut(nil)
         isVisible = false
         currentSnapshot = nil
+
+        // Propr's own window was the source, so it gets the keyboard back, as the
+        // source app does when the bar closes over it.
+        if let window = localApplyTarget?.textView?.window {
+            window.makeKeyAndOrderFront(nil)
+        }
+        localApplyTarget = nil
 
         // Nothing to undo once the bar is dismissed, and the chat ends with it: the
         // history, answers and captured text are dropped rather than kept until the

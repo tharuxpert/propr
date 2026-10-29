@@ -7,6 +7,24 @@ import AppKit
 extension FloatingBarController {
     // MARK: - Show / Position
 
+    // MARK: - Propr's own text view
+
+    /// Summons the bar over a text view inside Propr: onboarding's practice. Reads
+    /// and writes the view directly, since Accessibility is how Propr reaches other
+    /// apps, not itself.
+    func summon(into textView: NSTextView) {
+        let range = textView.selectedRange()
+        let selected = (textView.string as NSString).substring(with: range)
+        let snapshot = FieldSnapshot(
+            appName: "Propr",
+            pid: getpid(),
+            fullText: textView.string,
+            selectedText: selected.isEmpty ? nil : selected,
+            role: kAXTextAreaRole as String
+        )
+        showCentered(for: snapshot, localTarget: LocalTextWriter(textView: textView))
+    }
+
     // MARK: - AX Target Capture
 
     func captureCurrentFocusedElement() -> AXUIElement? {
@@ -83,7 +101,7 @@ extension FloatingBarController {
             kAXSelectedTextAttribute as CFString,
             &settable
         )
-        return status == .success && settable.boolValue ? .accessibility : .clipboardPaste
+        return status == .success && settable.boolValue ? .direct : .clipboardPaste
     }
 
     func isEditableTextRole(_ role: String?) -> Bool {

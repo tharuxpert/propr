@@ -11,13 +11,9 @@ import AppKit
 /// Text is written one streamed token at a time, so a failure part-way leaves partial
 /// text rather than nothing.
 @MainActor
-struct AXTextWriter {
+struct AXTextWriter: TextFieldWriter {
     let element: AXUIElement
 
-    /// Clears the insertion point ready for generated text.
-    ///
-    /// - Parameter replacingWholeValue: select the field's entire contents first, so
-    ///   the generated text replaces it rather than being appended.
     func prepareForReplacement(replacingWholeValue: Bool) throws {
         if replacingWholeValue {
             selectEntireValue()
@@ -33,9 +29,6 @@ struct AXTextWriter {
         }
     }
 
-    /// Selects exactly the text Propr wrote on the previous turn. Refuses to move the
-    /// selection when the field no longer matches, so a follow-up cannot overwrite a
-    /// user's intervening edit or text whose range shifted behind Propr's back.
     func selectPreviouslyAppliedText(_ expected: String, range: CFRange) throws {
         var valueRef: AnyObject?
         guard
@@ -85,7 +78,6 @@ struct AXTextWriter {
         }
     }
 
-    /// Places a collapsed selection at an absolute UTF-16 offset.
     func placeCaret(atUTF16Offset offset: Int) throws {
         guard let state = currentState(), offset >= 0, offset <= (state.value as NSString).length
         else {
@@ -103,16 +95,7 @@ struct AXTextWriter {
         }
     }
 
-    /// Everything needed to put a field back as it was: its whole value, and where
-    /// the selection or caret sat.
-    struct FieldState {
-        let value: String
-        let selectedRange: CFRange?
-    }
-
-    /// Reads the field's current value and selection, or nil if the value cannot be
-    /// read — in which case there is no safe way to restore it.
-    func currentState() -> FieldState? {
+    func currentState() -> TextFieldState? {
         var valueRef: AnyObject?
         guard
             AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef)
@@ -134,13 +117,12 @@ struct AXTextWriter {
             }
         }
 
-        return FieldState(value: value, selectedRange: selectedRange)
+        return TextFieldState(value: value, selectedRange: selectedRange)
     }
 
-    /// Puts the field back exactly as it was: the whole value, then the selection, so
-    /// the user is left where they were before summoning — e.g. with their original
-    /// word selected again.
-    func restore(_ state: FieldState) {
+    /// The selection goes back too, so the user is left where they were before
+    /// summoning — e.g. with their original word selected again.
+    func restore(_ state: TextFieldState) {
         selectEntireValue()
         AXUIElementSetAttributeValue(
             element, kAXSelectedTextAttribute as CFString, state.value as CFString)

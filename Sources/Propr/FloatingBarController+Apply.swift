@@ -13,7 +13,7 @@ extension FloatingBarController {
 
     func performRefine(context: String, snapshot: FieldSnapshot, intent: RefineIntent = .auto) {
         let target = capturedTargetForApply()
-        let element = target.element
+        let fieldWriter = target.writer
         let targetPID = target.pid
         let strategy = target.strategy
         let history = conversation
@@ -64,15 +64,14 @@ extension FloatingBarController {
                 }
 
                 switch strategy {
-                case .accessibility:
-                    guard let element else {
+                case .direct:
+                    guard let writer = fieldWriter else {
                         throw TextApplyError.cannotWriteAX
                     }
-                    let writer = AXTextWriter(element: element)
                     guard let before = writer.currentState() else {
                         throw TextApplyError.cannotWriteAX
                     }
-                    let undo = ApplyUndo.restoreField(element: element, before: before)
+                    let undo = ApplyUndo.restoreField(writer: writer, before: before)
                     let previousRange = previousRevision?.accessibilityRange
                     let insertionLocation: Int
                     if let previousRange {
@@ -84,14 +83,14 @@ extension FloatingBarController {
                             ?? (before.value as NSString).length
                     }
 
-                    if let answer = try await applyWithAccessibilityStreaming(
+                    if let answer = try await applyWithDirectStreaming(
                         originalText: originalText,
                         instruction: context,
                         history: history,
                         selection: selection,
                         apiKey: key,
                         intent: intent,
-                        element: element,
+                        writer: writer,
                         replaceSelectionOnly: hasSelection,
                         previousRevision: previousRevision,
                         onWillWrite: {
