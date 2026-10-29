@@ -20,9 +20,40 @@ struct OnboardingView: View {
 
     @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    /// Read once, so the page keeps its first-run look after the flag is set on the
+    /// way into the practice.
+    @State private var isReturningUser = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
+    @State private var isPracticing = false
     private let shortcutConflicts = ShortcutConflictMonitor.shared
 
     var body: some View {
+        ZStack(alignment: .top) {
+            if isPracticing {
+                OnboardingPracticeView(
+                    includesRefine: ModelStore.shared.selectedModel() != nil,
+                    onFinish: finish
+                )
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                setupPage
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+        }
+        // As tall as the content, so there is no gap above the button; the hosting
+        // view passes the size on to the window.
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+        .clipped()
+        .onAppear { accessibility.startMonitoring() }
+        .onDisappear { accessibility.stopMonitoring() }
+        .onChange(of: accessibility.hasPermission) { _, granted in
+            if granted { onPermissionGranted?() }
+        }
+    }
+
+    // MARK: - Pieces
+
+    private var setupPage: some View {
         VStack(spacing: 0) {
             header
 
@@ -35,13 +66,13 @@ struct OnboardingView: View {
 
             // The provider step and the conflicts are first run only: the recovery
             // screen is about the missing permission, and Settings covers the rest.
-            if !hasCompletedOnboarding {
+            if !isReturningUser {
                 OnboardingProviderSection()
                     .padding(.horizontal, 28)
                     .padding(.top, 14)
             }
 
-            if !hasCompletedOnboarding && !shortcutConflicts.conflicts.isEmpty {
+            if !isReturningUser && !shortcutConflicts.conflicts.isEmpty {
                 GroupBox {
                     ShortcutConflictList(conflicts: shortcutConflicts.conflicts)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -58,34 +89,23 @@ struct OnboardingView: View {
                 .padding(.top, 24)
                 .padding(.bottom, 24)
         }
-        // As tall as the content, so there is no gap above the button; the hosting
-        // view passes the size on to the window.
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { accessibility.startMonitoring() }
-        .onDisappear { accessibility.stopMonitoring() }
-        .onChange(of: accessibility.hasPermission) { _, granted in
-            if granted { onPermissionGranted?() }
-        }
     }
-
-    // MARK: - Pieces
 
     private var header: some View {
         VStack(spacing: 10) {
             Image("BrandIcon")
                 .resizable()
                 .scaledToFit()
-                .frame(width: hasCompletedOnboarding ? 56 : 72, height: hasCompletedOnboarding ? 56 : 72)
+                .frame(width: isReturningUser ? 56 : 72, height: isReturningUser ? 56 : 72)
 
             // Returning users are recovering a permission, not being sold the app
             // again, so they get the shorter version.
-            Text(hasCompletedOnboarding ? "Accessibility Access Needed" : "Welcome to Propr")
+            Text(isReturningUser ? "Accessibility Access Needed" : "Welcome to Propr")
                 .font(.largeTitle.weight(.semibold))
                 .multilineTextAlignment(.center)
 
             Text(
-                hasCompletedOnboarding
+                isReturningUser
                     ? "Propr needs Accessibility permission to read and edit text in other apps."
                     : "Refine or look up text anywhere on your Mac. Double-tap ⌘ to refine, or tap Fn on a selection to look it up."
             )
@@ -140,7 +160,7 @@ struct OnboardingView: View {
     /// first run nothing has gone wrong yet.
     @ViewBuilder
     private var permissionIcon: some View {
-        if !accessibility.hasPermission && hasCompletedOnboarding {
+        if !accessibility.hasPermission && isReturningUser {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
         } else {
@@ -158,7 +178,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button(hasCompletedOnboarding ? "Done" : "Start Using Propr", action: completeOnboarding)
+            Button(isReturningUser ? "Done" : "Start Using Propr", action: start)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
@@ -170,15 +190,29 @@ struct OnboardingView: View {
         if !accessibility.hasPermission {
             return "Grant Accessibility access to continue."
         }
-        if ModelStore.shared.customEndpoints.isEmpty && !hasCompletedOnboarding {
+        if isReturningUser {
+            return "You're all set. Double-tap ⌘ in any text field, or tap Fn on selected text."
+        }
+        if ModelStore.shared.customEndpoints.isEmpty {
             return "Without a provider, Lookup can still search Google. You can add one later in Settings."
         }
-        return "You're all set. Double-tap ⌘ in any text field, or tap Fn on selected text."
+        return "You're all set. Next, a quick practice run."
     }
 
-    private func completeOnboarding() {
+    /// A first run goes on to the practice. Onboarding counts as complete from here,
+    /// so closing the window mid-practice does not bring the welcome back.
+    private func start() {
+        guard !isReturningUser else {
+            finish()
+            return
+        }
         hasCompletedOnboarding = true
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            isPracticing = true
+        }
+    }
 
+    private func finish() {
         if let onComplete {
             onComplete()
         } else {

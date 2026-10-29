@@ -1,0 +1,184 @@
+import AppKit
+import SwiftUI
+
+/// Select a word, press Fn, and the real Lookup panel opens on it.
+struct LookUpPractice: View {
+    @Binding var isDone: Bool
+    /// Without a model there is no Refine practice, so this one says where it went.
+    let showsRefineNote: Bool
+
+    @State private var hasSelection = false
+
+    private static let word = "meticulous"
+    private static let sample =
+        "The lighthouse keeper kept a meticulous log of every ship that passed in the night."
+
+    /// Fn also doing something of its own is worth knowing before pressing it.
+    private let fnConflict = ShortcutConflictDetector.current().first {
+        if case .fnKey = $0.kind { return true }
+        return false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PracticeIntro(
+                title: "Look Up",
+                text: "Get a quick answer about any text you select, from Google or your AI model.")
+
+            PracticeTextView(
+                text: Self.sample,
+                highlight: Self.word,
+                handlers: .init(onLookUp: lookedUp),
+                onSelectionChange: { selection in
+                    if !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        withAnimation { hasSelection = true }
+                    }
+                }
+            )
+            .practiceSurface()
+
+            VStack(alignment: .leading, spacing: 10) {
+                PracticeStepRow(number: 1, isDone: hasSelection || isDone, isCurrent: !hasSelection) {
+                    Text("Double-click ") + Text(Self.word).bold() + Text(" to select it")
+                }
+                PracticeStepRow(number: 2, isDone: isDone, isCurrent: hasSelection && !isDone) {
+                    HStack(spacing: 6) {
+                        Text("Press")
+                        PracticeKeyCap(label: "fn", isWaiting: hasSelection && !isDone)
+                        Text("to look it up")
+                    }
+                }
+            }
+
+            if !TriggerPreferences.fnLookupEnabled {
+                PracticeWarning(text: "Look up with Fn is turned off in Propr's General settings.")
+            } else if let fnConflict, !isDone {
+                PracticeWarning(text: "\(fnConflict.title). \(fnConflict.fix)") {
+                    NSWorkspace.shared.open(fnConflict.settingsPaneURL)
+                }
+            }
+
+            if isDone {
+                PracticeSuccessNote(
+                    text: showsRefineNote
+                        ? "That's Look Up. Add a provider in Settings to refine text with ⌘ too."
+                        : "That's Look Up. Select text in any app and press Fn.")
+            }
+        }
+    }
+
+    private func lookedUp() {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { isDone = true }
+    }
+}
+
+/// Double-tap ⌘ in a rough message, ask for a rewrite, and the bar writes it back.
+struct RefinePractice: View {
+    @Binding var isDone: Bool
+
+    @State private var hasSummoned = false
+
+    private static let sample = "hey cant make it tmrw, can we do thursday instead? sry for the late notice"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PracticeIntro(
+                title: "Refine",
+                text: "Rewrite, fix or reply to text right where you type it, in any app.")
+
+            PracticeTextView(
+                text: Self.sample,
+                isEditable: true,
+                handlers: .init(onRefine: summoned),
+                onTextChange: { text in
+                    // Done once the bar has written something back. Typing before
+                    // summoning it is just editing the practice text.
+                    if hasSummoned && text != Self.sample && !isDone {
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { isDone = true }
+                    }
+                }
+            )
+            .practiceSurface()
+
+            VStack(alignment: .leading, spacing: 10) {
+                PracticeStepRow(number: 1, isDone: hasSummoned, isCurrent: !hasSummoned) {
+                    HStack(spacing: 6) {
+                        Text("With the cursor in the message, double-tap")
+                        PracticeKeyCap(label: "⌘", isWaiting: !hasSummoned)
+                    }
+                }
+                PracticeStepRow(number: 2, isDone: isDone, isCurrent: hasSummoned && !isDone) {
+                    Text("Pick a quick prompt, or type something like ")
+                        + Text("make it polite").italic()
+                        + Text(", then press Return")
+                }
+            }
+
+            if !TriggerPreferences.refineDoubleTapEnabled {
+                PracticeWarning(text: "Double-tap ⌘ is turned off in Propr's General settings.")
+            }
+
+            if isDone {
+                PracticeSuccessNote(
+                    text: "That's Refine. Undo in the bar puts the original back, and Esc closes it.")
+            }
+        }
+    }
+
+    private func summoned() {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { hasSummoned = true }
+    }
+}
+
+// MARK: - Shared pieces
+
+private struct PracticeIntro: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Something that would stop the practice working, with a way to fix it if there is
+/// one.
+private struct PracticeWarning: View {
+    let text: String
+    var fix: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let fix {
+                    Button("Open Keyboard Settings…", action: fix)
+                        .controlSize(.small)
+                }
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+}
+
+private extension View {
+    /// The practice text's box: a text-field background, so it reads as somewhere
+    /// text lives rather than as a label.
+    func practiceSurface() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return background(shape.fill(Color(nsColor: .textBackgroundColor)))
+            .overlay(shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
+            .clipShape(shape)
+    }
+}

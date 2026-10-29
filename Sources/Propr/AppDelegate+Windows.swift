@@ -101,6 +101,12 @@ extension AppDelegate {
 
     @MainActor
     func showOnboardingWindow() {
+        // A hidden window is rebuilt rather than reshown, so it starts from the first
+        // page again instead of wherever it was left, mid-practice included.
+        if let window = onboardingWindow, !window.isVisible {
+            onboardingWindow = nil
+        }
+
         if onboardingWindow == nil {
             let hosting = NSHostingView(rootView: OnboardingView(
                 accessibility: accessibility,
