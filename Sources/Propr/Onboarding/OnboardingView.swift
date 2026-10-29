@@ -24,7 +24,15 @@ struct OnboardingView: View {
     /// way into the practice.
     @State private var isReturningUser = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
     @State private var isPracticing = false
+    /// Every conflict found while the page is open. One the user fixes stays,
+    /// ticked, so they see the change land instead of the box vanishing.
+    @State private var seenConflicts: [ShortcutConflict] = []
     private let shortcutConflicts = ShortcutConflictMonitor.shared
+
+    private var resolvedConflicts: Set<ShortcutConflict.ID> {
+        let current = Set(shortcutConflicts.conflicts.map(\.id))
+        return Set(seenConflicts.map(\.id).filter { !current.contains($0) })
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -44,10 +52,25 @@ struct OnboardingView: View {
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
         .clipped()
-        .onAppear { accessibility.startMonitoring() }
-        .onDisappear { accessibility.stopMonitoring() }
+        .onAppear {
+            accessibility.startMonitoring()
+            shortcutConflicts.startWatching()
+        }
+        .onDisappear {
+            accessibility.stopMonitoring()
+            shortcutConflicts.stopWatching()
+        }
         .onChange(of: accessibility.hasPermission) { _, granted in
             if granted { onPermissionGranted?() }
+        }
+        .onChange(of: shortcutConflicts.conflicts, initial: true) { _, current in
+            for conflict in current {
+                if let index = seenConflicts.firstIndex(where: { $0.id == conflict.id }) {
+                    seenConflicts[index] = conflict
+                } else {
+                    seenConflicts.append(conflict)
+                }
+            }
         }
     }
 
@@ -72,9 +95,9 @@ struct OnboardingView: View {
                     .padding(.top, 14)
             }
 
-            if !isReturningUser && !shortcutConflicts.conflicts.isEmpty {
+            if !isReturningUser && !seenConflicts.isEmpty {
                 GroupBox {
-                    ShortcutConflictList(conflicts: shortcutConflicts.conflicts)
+                    ShortcutConflictList(conflicts: seenConflicts, resolved: resolvedConflicts)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(6)
                 } label: {

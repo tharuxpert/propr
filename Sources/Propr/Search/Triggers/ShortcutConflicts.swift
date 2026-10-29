@@ -26,6 +26,14 @@ struct ShortcutConflict: Identifiable, Equatable {
         }
     }
 
+    /// Once the user has changed the setting.
+    var resolvedTitle: String {
+        switch kind {
+        case .fnKey: "Fn is now free for Look Up"
+        case .forceClickLookUp: "Force Click is now free for Look Up"
+        }
+    }
+
     var fix: String {
         switch kind {
         case .fnKey: "In Keyboard settings, set “Press 🌐 key to” to Do Nothing."

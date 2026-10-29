@@ -13,10 +13,17 @@ struct LookUpPractice: View {
     private static let sample =
         "The lighthouse keeper kept a meticulous log of every ship that passed in the night."
 
-    /// Fn also doing something of its own is worth knowing before pressing it.
-    private let fnConflict = ShortcutConflictDetector.current().first {
-        if case .fnKey = $0.kind { return true }
-        return false
+    private let shortcutConflicts = ShortcutConflictMonitor.shared
+    /// The Fn conflict as first seen here, kept once fixed so the fix shows as ticked.
+    @State private var seenFnConflict: ShortcutConflict?
+
+    /// Fn also doing something of its own is worth knowing before pressing it. Live:
+    /// onboarding re-checks it while open.
+    private var fnConflict: ShortcutConflict? {
+        shortcutConflicts.conflicts.first {
+            if case .fnKey = $0.kind { return true }
+            return false
+        }
     }
 
     var body: some View {
@@ -52,10 +59,10 @@ struct LookUpPractice: View {
 
             if !TriggerPreferences.fnLookupEnabled {
                 PracticeWarning(text: "Look up with Fn is turned off in Propr's General settings.")
-            } else if let fnConflict, !isDone {
-                PracticeWarning(text: "\(fnConflict.title). \(fnConflict.fix)") {
-                    NSWorkspace.shared.open(fnConflict.settingsPaneURL)
-                }
+            } else if let seen = seenFnConflict {
+                ShortcutConflictList(
+                    conflicts: [fnConflict ?? seen],
+                    resolved: fnConflict == nil ? [seen.id] : [])
             }
 
             if isDone {
@@ -64,6 +71,9 @@ struct LookUpPractice: View {
                         ? "That's Look Up. Add a provider in Settings to refine text with ⌘ too."
                         : "That's Look Up. Select text in any app and press Fn.")
             }
+        }
+        .onChange(of: fnConflict, initial: true) { _, conflict in
+            if let conflict { seenFnConflict = conflict }
         }
     }
 
@@ -148,24 +158,16 @@ private struct PracticeIntro: View {
     }
 }
 
-/// Something that would stop the practice working, with a way to fix it if there is
-/// one.
+/// Something in Propr's own settings that would stop the practice working.
 private struct PracticeWarning: View {
     let text: String
-    var fix: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(text)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let fix {
-                    Button("Open Keyboard Settings…", action: fix)
-                        .controlSize(.small)
-                }
-            }
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
         .foregroundStyle(.secondary)
