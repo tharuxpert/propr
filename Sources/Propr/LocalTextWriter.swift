@@ -86,7 +86,13 @@ struct LocalTextWriter: TextFieldWriter {
         else {
             throw TextApplyError.cannotWriteAX
         }
-        storage.replaceCharacters(in: range, with: text)
+        // A bare string comes in with no attributes, so default black in Dark Mode.
+        // Styled as typing would be, with the view's own font and colour on top in
+        // case clearing the field reset those.
+        var attributes = view.typingAttributes
+        if let font = view.font { attributes[.font] = font }
+        if let color = view.textColor { attributes[.foregroundColor] = color }
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: attributes))
         view.didChangeText()
         view.setSelectedRange(NSRange(location: range.location + (text as NSString).length, length: 0))
     }

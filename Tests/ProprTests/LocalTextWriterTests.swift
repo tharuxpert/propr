@@ -36,6 +36,21 @@ struct LocalTextWriterTests {
         #expect(view.string == "Final")
     }
 
+    @Test("Written text keeps the view's font and colour after the field is cleared")
+    func keepsViewStyle() async throws {
+        let view = makeView("draft", selecting: NSRange(location: 5, length: 0))
+        view.font = .systemFont(ofSize: 14)
+        view.textColor = .labelColor
+        let writer = LocalTextWriter(textView: view)
+
+        try writer.prepareForReplacement(replacingWholeValue: true)
+        try await writer.append("Final")
+
+        let attributes = try #require(view.textStorage).attributes(at: 0, effectiveRange: nil)
+        #expect(attributes[.foregroundColor] as? NSColor == .labelColor)
+        #expect(attributes[.font] as? NSFont == .systemFont(ofSize: 14))
+    }
+
     @Test("Restore puts back the value and the selection")
     func restores() async throws {
         let view = makeView("one two", selecting: NSRange(location: 4, length: 3))
