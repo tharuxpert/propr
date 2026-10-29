@@ -169,9 +169,7 @@ struct ModelsSettingsView: View {
 
     private func add(_ endpoint: CustomEndpoint, apiKey: String) {
         do {
-            try modelStore.saveAPIKey(apiKey, for: endpoint.id)
-            modelStore.addEndpoint(endpoint)
-            selectFirstModelIfNeeded(of: endpoint)
+            try modelStore.addEndpoint(endpoint, apiKey: apiKey)
         } catch {
             keychainErrorMessage = error.localizedDescription
         }
@@ -179,9 +177,7 @@ struct ModelsSettingsView: View {
 
     private func update(_ endpoint: CustomEndpoint, apiKey: String) {
         do {
-            try modelStore.saveAPIKey(apiKey, for: endpoint.id)
-            modelStore.updateEndpoint(endpoint)
-            selectFirstModelIfNeeded(of: endpoint)
+            try modelStore.updateEndpoint(endpoint, apiKey: apiKey)
         } catch {
             keychainErrorMessage = error.localizedDescription
         }
@@ -189,22 +185,6 @@ struct ModelsSettingsView: View {
 
     private func delete(_ id: CustomEndpoint.ID) {
         modelStore.deleteEndpoint(id: id)
-    }
-
-    /// Leaves the user with something selected after they configure a provider, so
-    /// the first refine does not fail with "no model selected".
-    private func selectFirstModelIfNeeded(of endpoint: CustomEndpoint) {
-        guard modelStore.selectedModel() == nil, let first = endpoint.models.first else { return }
-
-        modelStore.selectModel(
-            ModelSelection(
-                id: first.id,
-                displayName: first.displayName,
-                endpointID: endpoint.id,
-                modelName: first.name,
-                baseURL: endpoint.baseURL
-            )
-        )
     }
 }
 

@@ -66,6 +66,7 @@
 		76C19FCD1C2C7EEE6BA2B208 /* EndpointModelRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CD8874F74FC1AFA9FD02DA /* EndpointModelRow.swift */; };
 		776F3D64A9CEE9BDC1122781 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD53E73CB320245AA2900D60 /* SettingsPane.swift */; };
 		7882D558C061CCF872F8B48A /* LookupPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFFCB6BA1673454F431F53E9 /* LookupPreferences.swift */; };
+		81BA037EE820446E2776C2E6 /* OnboardingProviderSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F745AD9EFF0A2BA4F4BEA421 /* OnboardingProviderSection.swift */; };
 		8576ACF58E24EEF8F22106F8 /* ModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D505AFC6D5CFD866E7933279 /* ModelCatalogTests.swift */; };
 		885DAFBE2453B32EEB5EC3D2 /* AppDelegate+Windows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7600E7B3B3BE5165DB36FB64 /* AppDelegate+Windows.swift */; };
 		8B5214EC61877BD3B3EBDF35 /* ProviderLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03650E0EB7DEF2F8F9B836A1 /* ProviderLogo.swift */; };
@@ -239,6 +240,7 @@
 		F4E90C0D95E39B952432F396 /* SelectionCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionCaptureService.swift; sourceTree = "<group>"; };
 		F5B1B3109E53D4520B221BB5 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		F6105F8D3DFBBB44451A3815 /* SearchTriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTriggerTests.swift; sourceTree = "<group>"; };
+		F745AD9EFF0A2BA4F4BEA421 /* OnboardingProviderSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingProviderSection.swift; sourceTree = "<group>"; };
 		F74673AD381A1CEB1E25EDCF /* ModelReplyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelReplyTests.swift; sourceTree = "<group>"; };
 		FC12BB0F299BDA428F273879 /* AILookupResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AILookupResponse.swift; sourceTree = "<group>"; };
 		FCB141981544B8A0BC51B69D /* EndpointEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndpointEditorSheet.swift; sourceTree = "<group>"; };
@@ -293,6 +295,7 @@
 				918491C466C74E70C580BA2B /* FloatingPanelHostingView.swift */,
 				CCEA06BE137990A3AEE04957 /* FocusedFieldDetector.swift */,
 				BC3CFE06765D24588F37A915 /* Info.plist */,
+				F745AD9EFF0A2BA4F4BEA421 /* OnboardingProviderSection.swift */,
 				26088ADA097DE290EDA0A187 /* OnboardingView.swift */,
 				40FCEA9590F3FDAFD313B1DC /* PasteboardSnapshot.swift */,
 				52389F30283FC8DEAE46A772 /* Propr.entitlements */,
@@ -693,6 +696,7 @@
 				B6E6A1DE7FA20F95EC7BEB75 /* ModelReply.swift in Sources */,
 				D432BC1B9BAF017631270ED0 /* ModelStore.swift in Sources */,
 				96AF400F7D537677F4704E91 /* ModelsSettingsView.swift in Sources */,
+				81BA037EE820446E2776C2E6 /* OnboardingProviderSection.swift in Sources */,
 				19E2D649F328046473EC1B12 /* OnboardingView.swift in Sources */,
 				73959275AACEED19AAD987D4 /* PasteboardSnapshot.swift in Sources */,
 				E950FE2F9ED74968E410E7EA /* ProprApp.swift in Sources */,

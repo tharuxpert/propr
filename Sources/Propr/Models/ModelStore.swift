@@ -148,6 +148,29 @@ final class ModelStore {
         }
     }
 
+    /// Adds a provider with its key. The key goes to the Keychain first, so a failed
+    /// write leaves nothing behind that looks configured but reports a missing key.
+    func addEndpoint(_ endpoint: CustomEndpoint, apiKey: String) throws {
+        try saveAPIKey(apiKey, for: endpoint.id)
+        addEndpoint(endpoint)
+        selectFirstModelIfNeeded(of: endpoint)
+    }
+
+    func updateEndpoint(_ endpoint: CustomEndpoint, apiKey: String) throws {
+        try saveAPIKey(apiKey, for: endpoint.id)
+        updateEndpoint(endpoint)
+        selectFirstModelIfNeeded(of: endpoint)
+    }
+
+    /// Leaves the user with something selected after they configure a provider, so
+    /// the first refine does not fail with "no model selected".
+    private func selectFirstModelIfNeeded(of endpoint: CustomEndpoint) {
+        guard selectedModel() == nil,
+            let first = allAvailableModels.first(where: { $0.endpointID == endpoint.id })
+        else { return }
+        selectModel(first)
+    }
+
     func selectModel(_ model: ModelSelection) {
         selectedModelID = model.id
     }

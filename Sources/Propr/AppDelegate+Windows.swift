@@ -130,7 +130,13 @@ extension AppDelegate {
                 backing: .buffered,
                 defer: false
             )
+            // A setup window rather than a document: the welcome is the heading, so
+            // the title bar stays clear, and it can neither be minimised nor zoomed.
             window.title = "Propr Setup"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+            window.standardWindowButton(.zoomButton)?.isHidden = true
             window.identifier = NSUserInterfaceItemIdentifier("onboarding")
             window.contentView = hosting
             window.center()
