@@ -28,10 +28,23 @@ struct LocalTextWriter: TextFieldWriter {
         view.setSelectedRange(nsRange)
     }
 
+    /// Typed out a character at a time. The practice reply is short, and a fast
+    /// provider streams it in a few hundred milliseconds, so written as it arrives it
+    /// lands all at once and the practice never shows the text being typed. Tokens
+    /// that arrive meanwhile wait in the stream's buffer.
     func append(_ token: String) async throws {
         guard !token.isEmpty else { return }
-        try replaceSelection(with: token, in: liveView())
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            try replaceSelection(with: token, in: liveView())
+            return
+        }
+        for character in token {
+            try replaceSelection(with: String(character), in: liveView())
+            try await Task.sleep(for: Self.characterDelay)
+        }
     }
+
+    private static let characterDelay = Duration.milliseconds(14)
 
     func placeCaret(atUTF16Offset offset: Int) throws {
         let view = try liveView()
