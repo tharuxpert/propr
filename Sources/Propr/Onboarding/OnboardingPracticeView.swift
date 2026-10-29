@@ -73,8 +73,9 @@ struct OnboardingPracticeView: View {
 
     private var footer: some View {
         HStack {
-            // Always there: the practice is a help, never a gate.
-            Button("Skip", action: onFinish)
+            // Always there: the practice is a help, never a gate. Skips this step
+            // only, so skipping Look Up still offers Refine.
+            Button("Skip", action: advance)
                 .buttonStyle(.link)
                 .foregroundStyle(.secondary)
 
