@@ -258,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let selection = PracticeField.selection(in: view)
         floatingBarController.hide()
         searchPanelController.show(query: selection.text, near: selection.point)
-        PracticeField.didLookUp()
+        PracticeField.didLookUp(selection.text)
     }
 
     private func summonSearch(pid: pid_t, gestureID: UUID?, near point: CGPoint?) {

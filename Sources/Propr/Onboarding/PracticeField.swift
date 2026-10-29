@@ -9,7 +9,9 @@ import AppKit
 enum PracticeField {
     /// What the practice wants to hear about once a trigger has acted on it.
     struct Handlers {
-        var onLookUp: () -> Void = {}
+        /// With the text that was looked up, so the practice can check it was the
+        /// word it asked for.
+        var onLookUp: (String) -> Void = { _ in }
         var onRefine: () -> Void = {}
     }
 
@@ -35,7 +37,7 @@ enum PracticeField {
         return view
     }
 
-    static func didLookUp() { handlers.onLookUp() }
+    static func didLookUp(_ query: String) { handlers.onLookUp(query) }
     static func didRefine() { handlers.onRefine() }
 
     /// The selected text, and a point under its start in AppKit screen

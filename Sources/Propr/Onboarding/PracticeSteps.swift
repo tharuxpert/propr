@@ -7,7 +7,10 @@ struct LookUpPractice: View {
     /// Without a model there is no Refine practice, so this one says where it went.
     let showsRefineNote: Bool
 
+    /// Whether the word is selected right now.
     @State private var hasSelection = false
+    /// What Fn last looked up when it was not the word. Empty for no selection.
+    @State private var missedQuery: String?
 
     private static let word = "meticulous"
     private static let sample =
@@ -37,15 +40,22 @@ struct LookUpPractice: View {
                 highlight: Self.word,
                 handlers: .init(onLookUp: lookedUp),
                 onSelectionChange: { selection in
-                    if !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        withAnimation { hasSelection = true }
+                    // Live, so deselecting the word or selecting something else
+                    // takes the tick back off.
+                    let selected = Self.isWord(selection)
+                    guard selected != hasSelection else { return }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        hasSelection = selected
+                        if selected { missedQuery = nil }
                     }
                 }
             )
             .practiceSurface()
 
             VStack(alignment: .leading, spacing: 10) {
-                PracticeStepRow(number: 1, isDone: hasSelection || isDone, isCurrent: !hasSelection) {
+                PracticeStepRow(
+                    number: 1, isDone: hasSelection || isDone, isCurrent: !hasSelection && !isDone
+                ) {
                     Text("Double-click ") + Text(Self.word).bold() + Text(" to select it")
                 }
                 PracticeStepRow(number: 2, isDone: isDone, isCurrent: hasSelection && !isDone) {
@@ -55,6 +65,14 @@ struct LookUpPractice: View {
                         Text("to look it up")
                     }
                 }
+            }
+
+            if let missedQuery, !isDone {
+                PracticeHint(
+                    text: missedQuery.isEmpty
+                        ? "Nothing was selected. Double-click \(Self.word) first, then press Fn."
+                        : "That looked up “\(missedQuery)”. Select just \(Self.word), then press Fn.")
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             if !TriggerPreferences.fnLookupEnabled {
@@ -77,8 +95,23 @@ struct LookUpPractice: View {
         }
     }
 
-    private func lookedUp() {
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { isDone = true }
+    /// Counts only a lookup of the word asked for. Fn on nothing, or on other text,
+    /// still opens the panel, as it would anywhere, but says what to do instead.
+    private func lookedUp(_ query: String) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            if Self.isWord(query) {
+                isDone = true
+            } else {
+                missedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+    }
+
+    /// The word on its own, give or take the space and punctuation a double-click
+    /// or a drag can pick up around it.
+    private static func isWord(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            .caseInsensitiveCompare(word) == .orderedSame
     }
 }
 
@@ -166,6 +199,22 @@ private struct PracticeWarning: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// A nudge after a try that did not count.
+private struct PracticeHint: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(.blue)
             Text(text)
                 .fixedSize(horizontal: false, vertical: true)
         }
