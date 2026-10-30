@@ -59,9 +59,14 @@ struct OnboardingView: View {
         .onDisappear {
             accessibility.stopMonitoring()
             shortcutConflicts.stopWatching()
+            PermisoAssistant.shared.dismiss()
         }
         .onChange(of: accessibility.hasPermission) { _, granted in
-            if granted { onPermissionGranted?() }
+            guard granted else { return }
+            // Permiso's drag-me guide only closes itself from its own close button,
+            // so it would sit over System Settings after its job is done.
+            PermisoAssistant.shared.dismiss()
+            onPermissionGranted?()
         }
         .onChange(of: shortcutConflicts.conflicts, initial: true) { _, current in
             for conflict in current {
