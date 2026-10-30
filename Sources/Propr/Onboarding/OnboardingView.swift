@@ -86,31 +86,27 @@ struct OnboardingView: View {
             header
 
             GroupBox {
-                permissionStatus
-            } label: {
-                Label("Accessibility Access", systemImage: "accessibility")
+                VStack(alignment: .leading, spacing: 8) {
+                    permissionRow
+
+                    // The provider and the conflicts are first run only: the recovery
+                    // screen is about the missing permission, and Settings covers the rest.
+                    if !isReturningUser {
+                        Divider()
+                        OnboardingProviderRow()
+
+                        ForEach(seenConflicts) { conflict in
+                            Divider()
+                            OnboardingConflictRow(
+                                conflict: conflict,
+                                isResolved: resolvedConflicts.contains(conflict.id))
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
             }
             .padding(.horizontal, 28)
-
-            // The provider step and the conflicts are first run only: the recovery
-            // screen is about the missing permission, and Settings covers the rest.
-            if !isReturningUser {
-                OnboardingProviderSection()
-                    .padding(.horizontal, 28)
-                    .padding(.top, 14)
-            }
-
-            if !isReturningUser && !seenConflicts.isEmpty {
-                GroupBox {
-                    ShortcutConflictList(conflicts: seenConflicts, resolved: resolvedConflicts)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(6)
-                } label: {
-                    Label("Shortcut Conflicts", systemImage: "keyboard")
-                }
-                .padding(.horizontal, 28)
-                .padding(.top, 14)
-            }
 
             actions
                 .padding(.horizontal, 28)
@@ -124,7 +120,7 @@ struct OnboardingView: View {
             Image("BrandIcon")
                 .resizable()
                 .scaledToFit()
-                .frame(width: isReturningUser ? 56 : 72, height: isReturningUser ? 56 : 72)
+                .frame(width: 56, height: 56)
 
             // Returning users are recovering a permission, not being sold the app
             // again, so they get the shorter version.
@@ -135,7 +131,7 @@ struct OnboardingView: View {
             Text(
                 isReturningUser
                     ? "Propr needs Accessibility permission to read and edit text in other apps."
-                    : "Refine or look up text anywhere on your Mac. Double-tap ⌘ to refine, or tap Fn on a selection to look it up."
+                    : "Double-tap ⌘ to refine text, or tap Fn on a selection to look it up."
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -148,40 +144,24 @@ struct OnboardingView: View {
         .padding(.bottom, 24)
     }
 
-    private var permissionStatus: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(
-                "Propr reads the text you're working on, and types the result back in. It only looks when you summon it."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-            Divider()
-
-            HStack(spacing: 8) {
-                permissionIcon
-
-                Text(accessibility.hasPermission ? "Granted" : "Not granted yet")
-                    .font(.callout)
-
-                if accessibility.isChecking {
-                    ProgressView().controlSize(.small)
-                }
-
-                Spacer(minLength: 8)
-
-                if !accessibility.hasPermission {
-                    Button("Open System Settings…") {
-                        // Permiso walks the user to the exact row in System Settings,
-                        // which is otherwise a surprisingly hard place to find.
-                        PermisoAssistant.shared.present(panel: .accessibility)
-                    }
+    private var permissionRow: some View {
+        OnboardingChecklistRow(
+            title: "Accessibility",
+            detail: "Reads and writes text only when you summon Propr."
+        ) {
+            permissionIcon
+        } accessory: {
+            if accessibility.isChecking {
+                ProgressView().controlSize(.small)
+            }
+            if !accessibility.hasPermission {
+                Button("Open Settings…") {
+                    // Permiso walks the user to the exact row in System Settings,
+                    // which is otherwise a surprisingly hard place to find.
+                    PermisoAssistant.shared.present(panel: .accessibility)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(6)
     }
 
     /// A warning only for a returning user, whose permission has gone missing. On a

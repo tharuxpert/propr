@@ -34,6 +34,23 @@ struct ShortcutConflict: Identifiable, Equatable {
         }
     }
 
+    /// The gesture alone, for a row whose detail line says the rest.
+    var gestureName: String {
+        switch kind {
+        case .fnKey: "Fn key"
+        case .forceClickLookUp: "Force Click"
+        }
+    }
+
+    /// The clash and its fix, short, under `gestureName`. Leaves out which pane: the
+    /// row's button opens it.
+    var shortDescription: String {
+        switch kind {
+        case .fnKey(let action): "Also opens \(action). Set “Press 🌐 key to” to Do Nothing."
+        case .forceClickLookUp: "Also opens Look Up. Move “Look up & data detectors” to Tap with Three Fingers."
+        }
+    }
+
     var fix: String {
         switch kind {
         case .fnKey: "In Keyboard settings, set “Press 🌐 key to” to Do Nothing."
