@@ -211,6 +211,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     func summonFloatingBar() {
+        // Same rule as the menu bar's Show Floating Bar: until Propr can read the field
+        // and has a model, the bar could only open on an error.
+        guard AccessibilityManager.shared.hasPermission, ModelStore.shared.selectedModel() != nil
+        else { return }
         searchGeneration += 1
         searchPanelController.hide()
         if let practice = PracticeField.active {
