@@ -3,7 +3,8 @@ import SwiftUI
 /// The setup checklist's provider row: connecting one, so the first refine has a
 /// model to use instead of failing with "No model selected".
 ///
-/// Optional. Lookup's Google source works without one, and Settings can add one later.
+/// Refine needs it; Lookup's Google source works without one, and Settings can add
+/// one later, so onboarding can finish without it.
 struct OnboardingProviderRow: View {
     @State private var modelStore = ModelStore.shared
     /// The sheet's subject: a new endpoint, or the connected one to edit.
@@ -32,9 +33,10 @@ struct OnboardingProviderRow: View {
     var body: some View {
         OnboardingChecklistRow(
             title: "AI provider",
-            isOptional: true,
+            // Not marked optional: Refine, the main feature, needs it. It still does
+            // not hold up the Start button, since Look Up works without one.
             detail: connected.map { "\($0.endpoint.name) · \($0.modelName)" }
-                ?? "Any OpenAI-compatible service, with your own API key."
+                ?? "Needed for Refine. Any OpenAI-compatible service, with your own key."
         ) {
             OnboardingStatusIcon(isDone: connected != nil)
         } accessory: {

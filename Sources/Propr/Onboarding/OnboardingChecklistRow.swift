@@ -5,7 +5,6 @@ import SwiftUI
 /// macOS's own setup screens list what they need.
 struct OnboardingChecklistRow<Icon: View, Accessory: View>: View {
     let title: String
-    var isOptional = false
     let detail: String
     @ViewBuilder let icon: Icon
     @ViewBuilder let accessory: Accessory
@@ -17,20 +16,8 @@ struct OnboardingChecklistRow<Icon: View, Accessory: View>: View {
                 .frame(width: 22)
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(title)
-                        .font(.body.weight(.medium))
-                    if isOptional {
-                        Text("Optional")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .strokeBorder(.separator))
-                    }
-                }
+                Text(title)
+                    .font(.body.weight(.medium))
                 Text(detail)
                     .font(.callout)
                     .foregroundStyle(.secondary)
