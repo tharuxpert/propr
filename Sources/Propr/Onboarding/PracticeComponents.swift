@@ -101,3 +101,64 @@ struct PracticeSuccessNote: View {
         .transition(.scale(scale: 0.96).combined(with: .opacity))
     }
 }
+
+// MARK: - Shared by the practice steps
+
+struct PracticeIntro: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Something in Propr's own settings that would stop the practice working.
+struct PracticeWarning: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// A nudge after a try that did not count.
+struct PracticeHint: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(.blue)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+}
+
+extension View {
+    /// The practice text's box: a text-field background, so it reads as somewhere
+    /// text lives rather than as a label.
+    func practiceSurface() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return background(shape.fill(Color(nsColor: .textBackgroundColor)))
+            .overlay(shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
+            .clipShape(shape)
+    }
+}
