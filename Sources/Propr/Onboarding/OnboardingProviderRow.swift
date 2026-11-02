@@ -7,21 +7,7 @@ import SwiftUI
 /// one later, so onboarding can finish without it.
 struct OnboardingProviderRow: View {
     @State private var modelStore = ModelStore.shared
-    /// The sheet's subject: a new endpoint, or the connected one to edit.
-    @State private var editor: Editor?
-    @State private var keychainErrorMessage: String?
-
-    private enum Editor: Identifiable {
-        case add
-        case edit(CustomEndpoint)
-
-        var id: String {
-            switch self {
-            case .add: "add"
-            case .edit(let endpoint): endpoint.id.uuidString
-            }
-        }
-    }
+    @State private var editor: ProviderEditor?
 
     private var connected: (endpoint: CustomEndpoint, modelName: String)? {
         guard let model = modelStore.selectedModel(),
@@ -46,47 +32,6 @@ struct OnboardingProviderRow: View {
                 Button("Add…") { editor = .add }
             }
         }
-        .sheet(item: $editor) { editor in
-            switch editor {
-            case .add:
-                EndpointEditorSheet(
-                    endpoint: nil,
-                    existingEndpoints: modelStore.customEndpoints,
-                    initialAPIKey: "",
-                    onSave: add)
-            case .edit(let endpoint):
-                EndpointEditorSheet(
-                    endpoint: endpoint,
-                    existingEndpoints: modelStore.customEndpoints,
-                    initialAPIKey: modelStore.apiKey(for: endpoint.id) ?? "",
-                    onSave: update)
-            }
-        }
-        .alert(
-            "Could not save the API key",
-            isPresented: Binding(
-                get: { keychainErrorMessage != nil },
-                set: { if !$0 { keychainErrorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) { keychainErrorMessage = nil }
-        } message: {
-            Text(keychainErrorMessage ?? "")
-        }
-    }
-
-    private func add(_ endpoint: CustomEndpoint, apiKey: String) {
-        save { try modelStore.addEndpoint(endpoint, apiKey: apiKey) }
-    }
-
-    private func update(_ endpoint: CustomEndpoint, apiKey: String) {
-        save { try modelStore.updateEndpoint(endpoint, apiKey: apiKey) }
-    }
-
-    private func save(_ change: () throws -> Void) {
-        do {
-            try change()
-        } catch {
-            keychainErrorMessage = error.localizedDescription
-        }
+        .providerEditorSheet($editor)
     }
 }

@@ -101,3 +101,33 @@ struct PracticeSuccessNote: View {
         .transition(.scale(scale: 0.96).combined(with: .opacity))
     }
 }
+
+/// Over the locked Refine practice: what it needs, and the button that adds it.
+struct RefineProviderPrompt: View {
+    let onAdd: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "sparkles")
+                .font(.title2)
+                .foregroundStyle(.tint)
+            Text("Refine needs an AI provider")
+                .font(.headline)
+            Text("Connect any OpenAI-compatible service with your own API key to try it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Add Provider…", action: onAdd)
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 4)
+        }
+        .padding(18)
+        .frame(maxWidth: 320)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(.separator, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+    }
+}

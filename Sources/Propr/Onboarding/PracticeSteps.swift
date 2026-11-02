@@ -4,8 +4,6 @@ import SwiftUI
 /// Select a word, press Fn, and the real Lookup panel opens on it.
 struct LookUpPractice: View {
     @Binding var isDone: Bool
-    /// Without a model there is no Refine practice, so this one says where it went.
-    let showsRefineNote: Bool
 
     /// Whether the word is selected right now.
     @State private var hasSelection = false
@@ -84,10 +82,7 @@ struct LookUpPractice: View {
             }
 
             if isDone {
-                PracticeSuccessNote(
-                    text: showsRefineNote
-                        ? "That's Look Up. Add a provider in Settings to refine text with ⌘ too."
-                        : "That's Look Up. Select text in any app and press Fn.")
+                PracticeSuccessNote(text: "That's Look Up. Select text in any app and press Fn.")
             }
         }
         .onChange(of: fnConflict, initial: true) { _, conflict in
@@ -116,10 +111,17 @@ struct LookUpPractice: View {
 }
 
 /// Double-tap ⌘ in a rough message, ask for a rewrite, and the bar writes it back.
+///
+/// Without a model the practice sits locked behind a prompt to add a provider, so
+/// the step still shows what Refine is and unlocks in place once one is added.
 struct RefinePractice: View {
     @Binding var isDone: Bool
 
     @State private var hasSummoned = false
+    @State private var modelStore = ModelStore.shared
+    @State private var editor: ProviderEditor?
+
+    private var hasModel: Bool { modelStore.selectedModel() != nil }
 
     private static let sample = "hey cant make it tmrw, can we do thursday instead? sry for the late notice"
 
@@ -129,9 +131,37 @@ struct RefinePractice: View {
                 title: "Refine",
                 text: "Rewrite, fix or reply to text right where you type it, in any app.")
 
+            practice
+                .blur(radius: hasModel ? 0 : 6)
+                .opacity(hasModel ? 1 : 0.45)
+                .allowsHitTesting(hasModel)
+                .accessibilityHidden(!hasModel)
+                .overlay {
+                    if !hasModel {
+                        RefineProviderPrompt { editor = .add }
+                            .transition(.scale(scale: 0.95).combined(with: .opacity))
+                    }
+                }
+
+            if hasModel && !TriggerPreferences.refineDoubleTapEnabled {
+                PracticeWarning(text: "Double-tap ⌘ is turned off in Propr's General settings.")
+            }
+
+            if isDone {
+                PracticeSuccessNote(
+                    text: "That's Refine. Undo in the bar puts the original back, and Esc closes it.")
+            }
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: hasModel)
+        .providerEditorSheet($editor)
+    }
+
+    /// The sample message and the steps.
+    private var practice: some View {
+        VStack(alignment: .leading, spacing: 14) {
             PracticeTextView(
                 text: Self.sample,
-                isEditable: true,
+                isEditable: hasModel,
                 handlers: .init(onRefine: summoned),
                 onTextChange: { text in
                     // Done once the bar has written something back. Typing before
@@ -142,6 +172,8 @@ struct RefinePractice: View {
                 }
             )
             .practiceSurface()
+            // Rebuilt once unlocked, so it becomes editable and takes the caret then.
+            .id(hasModel)
 
             VStack(alignment: .leading, spacing: 10) {
                 PracticeStepRow(number: 1, isDone: hasSummoned, isCurrent: !hasSummoned) {
@@ -155,15 +187,6 @@ struct RefinePractice: View {
                         + Text("make it polite").italic()
                         + Text(", then press Return")
                 }
-            }
-
-            if !TriggerPreferences.refineDoubleTapEnabled {
-                PracticeWarning(text: "Double-tap ⌘ is turned off in Propr's General settings.")
-            }
-
-            if isDone {
-                PracticeSuccessNote(
-                    text: "That's Refine. Undo in the bar puts the original back, and Esc closes it.")
             }
         }
     }

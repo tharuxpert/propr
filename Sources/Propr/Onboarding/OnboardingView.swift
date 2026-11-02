@@ -37,10 +37,7 @@ struct OnboardingView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if isPracticing {
-                OnboardingPracticeView(
-                    includesRefine: ModelStore.shared.selectedModel() != nil,
-                    onFinish: finish
-                )
+                OnboardingPracticeView(onFinish: finish)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
                 setupPage
