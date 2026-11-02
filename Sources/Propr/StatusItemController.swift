@@ -60,12 +60,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func buildMainMenu() -> NSMenu {
         let menu = NSMenu()
         
-        // Show Floating Bar
-        let showBar = NSMenuItem(title: "Show Floating Bar", action: #selector(showFloatingBar), keyEquivalent: "")
-        showBar.target = self
-        menu.addItem(showBar)
-        
-        menu.addItem(.separator())
+        // Show Floating Bar, only once the bar can do something: without Accessibility
+        // it cannot read the field, and without a model every refine fails.
+        if AccessibilityManager.shared.hasPermission && ModelStore.shared.selectedModel() != nil {
+            let showBar = NSMenuItem(title: "Show Floating Bar", action: #selector(showFloatingBar), keyEquivalent: "")
+            showBar.target = self
+            menu.addItem(showBar)
+
+            menu.addItem(.separator())
+        }
         
         // Model submenus (dynamic). Default and lookup are separate choices, so
         // they get separate submenus rather than one list with two checkmarks.
