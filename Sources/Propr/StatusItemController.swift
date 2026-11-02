@@ -72,20 +72,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         
         // Model submenus (dynamic). Default and lookup are separate choices, so
         // they get separate submenus rather than one list with two checkmarks.
-        // Left out until there is a model to pick; Settings is where one is added.
-        if !ModelStore.shared.allAvailableModels.isEmpty {
-            let modelMenu = buildModelSubmenu()
-            let modelItem = NSMenuItem(title: "Refine Model...", action: nil, keyEquivalent: "")
-            modelItem.submenu = modelMenu
-            menu.addItem(modelItem)
-
-            let lookupMenu = buildLookupModelSubmenu()
-            let lookupItem = NSMenuItem(title: "Lookup Model...", action: nil, keyEquivalent: "")
-            lookupItem.submenu = lookupMenu
-            menu.addItem(lookupItem)
-
-            menu.addItem(.separator())
-        }
+        let modelMenu = buildModelSubmenu()
+        let modelItem = NSMenuItem(title: "Refine Model...", action: nil, keyEquivalent: "")
+        modelItem.submenu = modelMenu
+        menu.addItem(modelItem)
+        
+        let lookupMenu = buildLookupModelSubmenu()
+        let lookupItem = NSMenuItem(title: "Lookup Model...", action: nil, keyEquivalent: "")
+        lookupItem.submenu = lookupMenu
+        menu.addItem(lookupItem)
+        
+        menu.addItem(.separator())
         
         // Settings
         let settings = NSMenuItem(title: "Settings...", action: #selector(openSettings), keyEquivalent: ",")
@@ -123,15 +120,22 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         
-        // Only built when there are models; see buildMainMenu.
-        addModelItems(to: submenu, from: ModelStore.shared.allAvailableModels) { model in
-            let item = NSMenuItem(title: model.displayName, action: #selector(selectModel(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = model.id.uuidString
-            if model.id == ModelStore.shared.selectedModelID {
-                item.state = .on
+        let models = ModelStore.shared.allAvailableModels
+        
+        if models.isEmpty {
+            let item = NSMenuItem(title: "No models configured", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            submenu.addItem(item)
+        } else {
+            addModelItems(to: submenu, from: models) { model in
+                let item = NSMenuItem(title: model.displayName, action: #selector(selectModel(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = model.id.uuidString
+                if model.id == ModelStore.shared.selectedModelID {
+                    item.state = .on
+                }
+                return item
             }
-            return item
         }
         
         submenu.addItem(.separator())
