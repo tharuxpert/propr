@@ -28,6 +28,8 @@ extension FloatingBarController {
         lastApplyUndo = nil
 
         localApplyTarget = localTarget
+        localSessionEvents = nil
+        localSessionCancellable = nil
         if localTarget != nil {
             applyTargetElement = nil
             applyTargetPID = snapshot.pid

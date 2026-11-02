@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 @preconcurrency import ApplicationServices
 
 // Working out what the bar is pointed at: reading the focused element, and deciding
@@ -12,7 +13,7 @@ extension FloatingBarController {
     /// Summons the bar over a text view inside Propr: onboarding's practice. Reads
     /// and writes the view directly, since Accessibility is how Propr reaches other
     /// apps, not itself.
-    func summon(into textView: NSTextView) {
+    func summon(into textView: NSTextView, events: LocalSessionEvents) {
         let range = textView.selectedRange()
         let selected = (textView.string as NSString).substring(with: range)
         let snapshot = FieldSnapshot(
@@ -23,6 +24,14 @@ extension FloatingBarController {
             role: kAXTextAreaRole as String
         )
         showCentered(for: snapshot, localTarget: LocalTextWriter(textView: textView))
+
+        localSessionEvents = events
+        // Reports the starting mode too, which Settings can make Ask.
+        localSessionCancellable = sessionState.$isAskMode
+            .removeDuplicates()
+            .sink { isAsk in
+                MainActor.assumeIsolated { events.onAskModeChange(isAsk) }
+            }
     }
 
     // MARK: - AX Target Capture

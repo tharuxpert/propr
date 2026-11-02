@@ -92,6 +92,17 @@ final class FloatingBarController {
     /// Set instead of the AX target when the bar works on a text view inside Propr.
     var localApplyTarget: LocalTextWriter?
 
+    /// What onboarding's practice wants to hear from a session on its text view, so
+    /// it can tick off switching to Ask and getting an answer.
+    struct LocalSessionEvents {
+        var onAskModeChange: @MainActor (Bool) -> Void = { _ in }
+        var onAnswer: @MainActor (_ inAskMode: Bool) -> Void = { _ in }
+    }
+
+    /// Only set alongside `localApplyTarget`; sessions in other apps report nothing.
+    var localSessionEvents: LocalSessionEvents?
+    var localSessionCancellable: AnyCancellable?
+
     /// Snapshot the bar is currently showing for (drives the header + preview).
     var currentSnapshot: FieldSnapshot?
 
@@ -186,6 +197,8 @@ final class FloatingBarController {
         refineTask?.cancel()
         refineTask = nil
         sessionStateCancellable = nil
+        localSessionEvents = nil
+        localSessionCancellable = nil
         panel?.orderOut(nil)
         isVisible = false
         currentSnapshot = nil

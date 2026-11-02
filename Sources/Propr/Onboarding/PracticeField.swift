@@ -13,6 +13,10 @@ enum PracticeField {
         /// word it asked for.
         var onLookUp: (String) -> Void = { _ in }
         var onRefine: () -> Void = {}
+        /// The bar switched between Edit and Ask while working on the practice.
+        var onAskModeChange: (Bool) -> Void = { _ in }
+        /// The bar answered in itself instead of editing, and in which mode.
+        var onAnswer: (_ inAskMode: Bool) -> Void = { _ in }
     }
 
     private static weak var registeredView: NSTextView?
@@ -39,6 +43,14 @@ enum PracticeField {
 
     static func didLookUp(_ query: String) { handlers.onLookUp(query) }
     static func didRefine() { handlers.onRefine() }
+
+    /// Passed to the bar when it is summoned on the practice, so it reports to
+    /// whichever practice is registered at the time.
+    static var barEvents: FloatingBarController.LocalSessionEvents {
+        .init(
+            onAskModeChange: { handlers.onAskModeChange($0) },
+            onAnswer: { handlers.onAnswer($0) })
+    }
 
     /// The selected text, and a point under its start in AppKit screen
     /// coordinates, for placing the Lookup panel the way a lookup in another app is.

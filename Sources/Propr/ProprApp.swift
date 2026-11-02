@@ -218,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         searchGeneration += 1
         searchPanelController.hide()
         if let practice = PracticeField.active {
-            floatingBarController.summon(into: practice)
+            floatingBarController.summon(into: practice, events: PracticeField.barEvents)
             PracticeField.didRefine()
             return
         }

@@ -61,6 +61,7 @@ extension FloatingBarController {
     func recordAnswer(_ answer: String, to question: String) {
         sessionState.showAnswer(answer, to: question, isComplete: true)
         conversation.append(RefinementTurn(instruction: question, output: answer, kind: .answer))
+        localSessionEvents?.onAnswer(sessionState.isAskMode)
     }
 
     /// Shows the model's reason for not acting and keeps it in the chat, so a reply
