@@ -42,6 +42,9 @@ final class ModelStore {
         lookupModelID = config.lookupModelID.flatMap { UUID(uuidString: $0) }
 
         rebuildAvailableModels()
+        // A selection saved before its model went away. Observers do not run in
+        // init, so this is not written back until the next real change.
+        selectedModelID = Self.repairedSelection(current: selectedModelID, available: allAvailableModels)
     }
 
     // MARK: - Persistence (fully JSON via ModelConfigStore now)
@@ -130,10 +133,7 @@ final class ModelStore {
 
         customEndpoints.removeAll { $0.id == id }
 
-        // If the selected model belonged to this endpoint, clear selection
-        if let selected = selectedModel(), selected.endpointID == id {
-            selectedModelID = nil
-        }
+        reselectIfNeeded()
         if let lookupModelID, !allAvailableModels.contains(where: { $0.id == lookupModelID }) {
             self.lookupModelID = nil
         }
@@ -144,8 +144,24 @@ final class ModelStore {
     func updateEndpoint(_ updated: CustomEndpoint) {
         if let index = customEndpoints.firstIndex(where: { $0.id == updated.id }) {
             customEndpoints[index] = updated
+            reselectIfNeeded()
             saveEndpoints()
         }
+    }
+
+    /// Keeps a model selected while any exist. Removing the selected one, with its
+    /// provider or from it, would otherwise leave Refine off, the bar unreachable and
+    /// onboarding asking for a provider, with models still configured.
+    private func reselectIfNeeded() {
+        let repaired = Self.repairedSelection(current: selectedModelID, available: allAvailableModels)
+        if repaired != selectedModelID { selectedModelID = repaired }
+    }
+
+    /// The current selection while its model exists, otherwise the first model, or
+    /// nil when there are none.
+    nonisolated static func repairedSelection(current: UUID?, available: [ModelSelection]) -> UUID? {
+        if let current, available.contains(where: { $0.id == current }) { return current }
+        return available.first?.id
     }
 
     /// Adds a provider with its key. The key goes to the Keychain first, so a failed
