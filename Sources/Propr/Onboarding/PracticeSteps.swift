@@ -112,8 +112,8 @@ struct LookUpPractice: View {
 
 /// Double-tap ⌘ in a rough message, ask for a rewrite, and the bar writes it back.
 ///
-/// Without a model the practice sits locked behind a prompt to add a provider, so
-/// the step still shows what Refine is and unlocks in place once one is added.
+/// Without a model the step says so and offers to add a provider, then turns into
+/// the practice in place once one is added.
 struct RefinePractice: View {
     @Binding var isDone: Bool
 
@@ -131,17 +131,21 @@ struct RefinePractice: View {
                 title: "Refine",
                 text: "Rewrite, fix or reply to text right where you type it, in any app.")
 
-            practice
-                .blur(radius: hasModel ? 0 : 6)
-                .opacity(hasModel ? 1 : 0.45)
-                .allowsHitTesting(hasModel)
-                .accessibilityHidden(!hasModel)
-                .overlay {
-                    if !hasModel {
-                        RefineProviderPrompt { editor = .add }
-                            .transition(.scale(scale: 0.95).combined(with: .opacity))
-                    }
+            if hasModel {
+                practice
+                    .transition(.opacity)
+            } else {
+                // The system's empty state, flat in the page: what is missing and the
+                // one action that fixes it.
+                ContentUnavailableView {
+                    Label("No AI Provider Yet", systemImage: "text.cursor")
+                } description: {
+                    Text("Refine rewrites text with a model from a provider you choose. Add one to try it here.")
+                } actions: {
+                    Button("Add Provider…") { editor = .add }
                 }
+                .transition(.opacity)
+            }
 
             if hasModel && !TriggerPreferences.refineDoubleTapEnabled {
                 PracticeWarning(text: "Double-tap ⌘ is turned off in Propr's General settings.")
@@ -161,7 +165,7 @@ struct RefinePractice: View {
         VStack(alignment: .leading, spacing: 14) {
             PracticeTextView(
                 text: Self.sample,
-                isEditable: hasModel,
+                isEditable: true,
                 handlers: .init(onRefine: summoned),
                 onTextChange: { text in
                     // Done once the bar has written something back. Typing before
@@ -172,8 +176,6 @@ struct RefinePractice: View {
                 }
             )
             .practiceSurface()
-            // Rebuilt once unlocked, so it becomes editable and takes the caret then.
-            .id(hasModel)
 
             VStack(alignment: .leading, spacing: 10) {
                 PracticeStepRow(number: 1, isDone: hasSummoned, isCurrent: !hasSummoned) {

@@ -15,13 +15,19 @@ struct OnboardingPracticeView: View {
     @State private var step = Step.lookUp
     @State private var lookUpDone = false
     @State private var refineDone = false
+    @State private var modelStore = ModelStore.shared
 
     private let stepCount = 2
 
     private var isLastStep: Bool { step == .refine }
 
+    /// Refine with no model to run it: nothing to practise, so Finish just ends it.
+    private var isRefineUnavailable: Bool {
+        step == .refine && modelStore.selectedModel() == nil
+    }
+
     private var isCurrentStepDone: Bool {
-        step == .lookUp ? lookUpDone : refineDone
+        step == .lookUp ? lookUpDone : (refineDone || isRefineUnavailable)
     }
 
     var body: some View {
@@ -67,11 +73,14 @@ struct OnboardingPracticeView: View {
 
     private var footer: some View {
         HStack {
-            // Always there: the practice is a help, never a gate. Skips this step
-            // only, so skipping Look Up still offers Refine.
-            Button("Skip", action: advance)
-                .buttonStyle(.link)
-                .foregroundStyle(.secondary)
+            // The practice is a help, never a gate. Skips this step only, so
+            // skipping Look Up still offers Refine. Not shown where Finish already
+            // does the same.
+            if !isRefineUnavailable {
+                Button("Skip", action: advance)
+                    .buttonStyle(.link)
+                    .foregroundStyle(.secondary)
+            }
 
             Spacer()
 
