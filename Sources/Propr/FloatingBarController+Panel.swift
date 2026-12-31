@@ -94,6 +94,15 @@ extension FloatingBarController {
     private func presentPanel(for snapshot: FieldSnapshot) {
         ensurePanelExists()
         guard let panel, let hosting = hostingView else { return }
+        heightChangeGeneration &+= 1
+        if isMorphingPanel {
+            // Supersede the previous summon's animation before reusing its panel.
+            isMorphingPanel = false
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0
+                panel.animator().setFrame(panel.frame, display: false)
+            }
+        }
 
         let view = AnyView(
             FloatingBarView(
@@ -109,10 +118,11 @@ extension FloatingBarController {
                 onSelectSession: { [weak self] id in self?.switchQuickAISession(to: id) },
                 onDeleteSession: { [weak self] id in self?.deleteQuickAISession(id) },
                 onSelectModel: { [weak self] id in self?.selectQuickAIModel(id) },
-                onContentHeightChange: { [weak self] height in
+                onContentHeightChange: { [weak self, summonID] height in
                     // Not from inside SwiftUI's layout pass.
                     DispatchQueue.main.async {
-                        self?.contentHeightChanged(to: height)
+                        guard let self, self.isVisible, self.summonID == summonID else { return }
+                        self.contentHeightChanged(to: height)
                     }
                 }
             )
@@ -142,6 +152,12 @@ extension FloatingBarController {
     func contentHeightChanged(to height: CGFloat) {
         heightChangeGeneration &+= 1
         let generation = heightChangeGeneration
+        // Rewrapping during the width change can produce several intermediate
+        // heights. Keep the latest measurement without restarting the animation.
+        if isMorphingPanel {
+            contentHeight = height
+            return
+        }
         let shrinking = height < contentHeight
 
         guard shrinking else {
@@ -163,7 +179,7 @@ extension FloatingBarController {
     ///   pinned instead, so the bar grows downward rather than jumping under the
     ///   cursor when an error appears.
     func sizePanelToFitContent(recenter: Bool) {
-        guard let panel, let hosting = hostingView else { return }
+        guard !isMorphingPanel, let panel, let hosting = hostingView else { return }
 
         hosting.layoutSubtreeIfNeeded()
 
@@ -204,15 +220,20 @@ extension FloatingBarController {
             }
             let targetFrame = NSRect(origin: origin, size: size)
 
-            if widthChanged {
+            if widthChanged && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                isMorphingPanel = true
                 NSAnimationContext.runAnimationGroup({ ctx in
                     ctx.duration = 0.28
                     ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                     ctx.allowsImplicitAnimation = true
                     panel.animator().setFrame(targetFrame, display: true)
-                }, completionHandler: { [weak panel] in
+                }, completionHandler: { [weak self, summonID] in
                     Task { @MainActor in
-                        panel?.invalidateShadow()
+                        guard let self, self.summonID == summonID else { return }
+                        self.isMorphingPanel = false
+                        guard self.isVisible else { return }
+                        self.panel?.invalidateShadow()
+                        self.sizePanelToFitContent(recenter: false)
                     }
                 })
             } else {
@@ -228,11 +249,12 @@ extension FloatingBarController {
     func observeSessionStateForResizing() {
         sessionStateCancellable = sessionState.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
+            .sink { [weak self, summonID] _ in
                 // objectWillChange fires before the value is applied, so resize on
                 // the next runloop pass once SwiftUI has rendered the new content.
                 DispatchQueue.main.async {
-                    self?.sizePanelToFitContent(recenter: false)
+                    guard let self, self.isVisible, self.summonID == summonID else { return }
+                    self.sizePanelToFitContent(recenter: false)
                 }
             }
     }

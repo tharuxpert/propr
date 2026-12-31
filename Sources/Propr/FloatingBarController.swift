@@ -128,6 +128,8 @@ final class FloatingBarController {
     var contentHeight: CGFloat = 0
     /// Bumped on every reported height, so a delayed shrink can tell it is stale.
     var heightChangeGeneration = 0
+    /// Hold off on further frame writes until the compact-to-thread resize settles.
+    var isMorphingPanel = false
 
     /// Whether the bar is currently visible.
     /// Settable within the module because the presentation extension lives in
@@ -240,6 +242,7 @@ final class FloatingBarController {
     /// Hide the floating bar and clear any captured target.
     func hide() {
         guard isVisible else { return }
+        heightChangeGeneration &+= 1
         refineTask?.cancel()
         refineTask = nil
         sessionStateCancellable = nil
