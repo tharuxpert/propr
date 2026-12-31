@@ -1,16 +1,16 @@
 import AppKit
 import WebKit
 
-/// The web presentation used by Scry's lookup panel, adapted to Propr's
-/// provider enum. Search pages retain their own layout and colors.
+/// Request Google's narrow layout without modifying the results page.
 @MainActor
 enum SearchWebPresentation {
-    static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Safari/605.1.15"
+    // Desktop Google reserves a left column wider than the lookup panel can spare.
+    private static let mobileSafariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) "
+        + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
     static func makeConfiguration(for provider: SearchProvider) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
-        configuration.applicationNameForUserAgent = "Safari/605.1.15"
 
         let preferences = WKWebpagePreferences()
         preferences.allowsContentJavaScript = true
@@ -26,7 +26,7 @@ enum SearchWebPresentation {
 
     static func makeWebView(for provider: SearchProvider) -> WKWebView {
         let webView = WKWebView(frame: .zero, configuration: makeConfiguration(for: provider))
-        webView.customUserAgent = safariUserAgent
+        if provider == .google { webView.customUserAgent = mobileSafariUserAgent }
         return webView
     }
 }

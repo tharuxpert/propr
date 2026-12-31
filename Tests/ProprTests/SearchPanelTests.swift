@@ -57,11 +57,15 @@ struct SearchPanelTests {
     }
 
     @MainActor
-    @Test("Web results use Scry's desktop Safari presentation without blanket styling")
-    func scryWebPresentation() {
-        let google = SearchWebPresentation.makeConfiguration(for: .google)
+    @Test("Google requests mobile Safari results in the narrow lookup panel")
+    func googleWebPresentation() throws {
+        let webView = SearchWebPresentation.makeWebView(for: .google)
+        let agent = try #require(webView.customUserAgent)
+        #expect(agent.contains("iPhone"))
+        #expect(agent.contains("Mobile/"))
+        #expect(!agent.contains("Macintosh"))
+        let google = webView.configuration
         #expect(google.websiteDataStore === WKWebsiteDataStore.default())
-        #expect(google.applicationNameForUserAgent == "Safari/605.1.15")
         #expect(google.defaultWebpagePreferences.preferredContentMode == .recommended)
         #expect(google.userContentController.userScripts.count == 1)
         #expect(google.userContentController.userScripts[0].injectionTime == .atDocumentEnd)
