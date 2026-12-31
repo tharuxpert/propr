@@ -221,6 +221,23 @@ struct ChatCompletionTests {
         #expect(ask.userPrompt.contains("<source_text>"))
     }
 
+    @Test("Expanded Quick AI encourages Markdown without the compact limit, with or without search")
+    func expandedAnswerFormatting() {
+        var ask = request(original: "")
+        ask.intent = .ask
+        #expect(ask.systemPrompt.contains("a few sentences at most"))
+        ask.isExpandedQuickAI = true
+        for search in [false, true] {
+            ask.enableWebSearchTool = search
+            let prompt = ask.systemPrompt
+            #expect(!prompt.contains("a few sentences at most"))
+            #expect(prompt.contains("Use Markdown"))
+            #expect(prompt.contains("tables"))
+            #expect(prompt.contains("fenced code blocks"))
+            #expect(prompt.contains("web_search") == search)
+        }
+    }
+
     @Test("A question phrased edit is still called an edit in the prompt")
     func answerInstructionGuardsEdits() {
         #expect(ChatCompletionRequest.answerInstruction.contains("can you make this shorter?"))

@@ -181,6 +181,7 @@ final class AIService {
                             apiKey: apiKey,
                             stream: true,
                             intent: .ask,
+                            isExpandedQuickAI: true,
                             customInstructions: customInstructions,
                             enableWebSearchTool: useWebSearchTool,
                             extraToolMessages: extraToolMessages
