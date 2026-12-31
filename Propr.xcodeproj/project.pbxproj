@@ -129,6 +129,7 @@
 		F65FDA772EB8C608DC3E614F /* Permiso in Frameworks */ = {isa = PBXBuildFile; productRef = 1C04ED90828FD1CE2248C986 /* Permiso */; };
 		F82906A48443542ED45F96BF /* SearchAnswerFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50FA3CD6F0FB4D610360732B /* SearchAnswerFormatter.swift */; };
 		FB4B7256873269C13E7DEB32 /* HotkeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57AF235346F30B7E4AA43E81 /* HotkeyTests.swift */; };
+		FC4C4E89A9969AA505FCF0A2 /* ControlDoubleTapDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12E479F96E11A9CF371CC163 /* ControlDoubleTapDetectorTests.swift */; };
 		FF8F12815BF11D9B3E63F088 /* PracticeSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03D159DCCB4BF0BB8CABC09 /* PracticeSteps.swift */; };
 		FFD2D595EEA0C0251B5C38FD /* QuickPromptStamp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3178862077F3F5B150A0DFC8 /* QuickPromptStamp.swift */; };
 /* End PBXBuildFile section */
@@ -152,6 +153,7 @@
 		078229C716BD9E386FAEC0B6 /* Duration+Nanoseconds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Duration+Nanoseconds.swift"; sourceTree = "<group>"; };
 		0CD8C37C4826016AECF464A9 /* SourceAppKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceAppKeyboard.swift; sourceTree = "<group>"; };
 		0FD5CDB6746E2730DD7D85CB /* KeychainManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainManager.swift; sourceTree = "<group>"; };
+		12E479F96E11A9CF371CC163 /* ControlDoubleTapDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlDoubleTapDetectorTests.swift; sourceTree = "<group>"; };
 		1437687C8474DC068AAE418C /* FloatingBarController+Target.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FloatingBarController+Target.swift"; sourceTree = "<group>"; };
 		1550DABAB54E362B64B56056 /* FloatingBarChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingBarChrome.swift; sourceTree = "<group>"; };
 		161EBF53261BD7EB56D4B3A1 /* QuickPrompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPrompts.swift; sourceTree = "<group>"; };
@@ -404,6 +406,7 @@
 				B2ACA74F8434B6D0BED913AF /* AILookupResponseTests.swift */,
 				1CE881D5BDAA68335291B2EB /* ApplyTargetTests.swift */,
 				1F512087016E0425A46C15B0 /* ChatCompletionTests.swift */,
+				12E479F96E11A9CF371CC163 /* ControlDoubleTapDetectorTests.swift */,
 				5665DE8325F5BB73088990EA /* CustomInstructionsTests.swift */,
 				55182D4C55E3C524D8411004 /* EndpointFormStateTests.swift */,
 				57AF235346F30B7E4AA43E81 /* HotkeyTests.swift */,
@@ -658,6 +661,7 @@
 				BDA200A0538074009E49888B /* AILookupResponseTests.swift in Sources */,
 				28E2526107024D7426EAA254 /* ApplyTargetTests.swift in Sources */,
 				126530E8DEE7708B39A76F2F /* ChatCompletionTests.swift in Sources */,
+				FC4C4E89A9969AA505FCF0A2 /* ControlDoubleTapDetectorTests.swift in Sources */,
 				B0B05628BEC4994DE87B434D /* CustomInstructionsTests.swift in Sources */,
 				CE15BBC3E89CAFBA6BB51E5A /* EndpointFormStateTests.swift in Sources */,
 				FB4B7256873269C13E7DEB32 /* HotkeyTests.swift in Sources */,
