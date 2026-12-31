@@ -213,6 +213,7 @@ struct AnswerTextView: NSViewRepresentable {
     var content: NSAttributedString
     var fittedHeight: CGFloat
     var maxHeight: CGFloat
+    var animatesStreaming = true
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -256,7 +257,7 @@ struct AnswerTextView: NSViewRepresentable {
         let selection = textView.selectedRanges
         let visible = textView.visibleRect
         textView.textStorage?.setAttributedString(content)
-        context.coordinator.textDidChange(to: content)
+        context.coordinator.textDidChange(to: content, animated: animatesStreaming)
         textView.selectedRanges = selection.filter {
             $0.rangeValue.upperBound <= content.length
         }

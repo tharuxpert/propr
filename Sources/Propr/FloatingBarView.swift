@@ -20,7 +20,7 @@ struct FloatingBarView: View {
     /// be sized to it. SwiftUI measures it; the panel does not size itself.
     var onContentHeightChange: ((CGFloat) -> Void)? = nil
 
-    private let modelStore = ModelStore.shared
+    let modelStore = ModelStore.shared
     private let chatStore = QuickAIChatStore.shared
 
     @State var prompt: String = ""
@@ -111,7 +111,8 @@ struct FloatingBarView: View {
     /// The bar itself: either the compact source/composer bar or the Raycast-style
     /// Quick AI thread view (when opened via ⌃×2 or auto-morphed on Turn 2+).
     private var bar: some View {
-        Group {
+        // Keep the editor at one structural position while the transcript expands above it.
+        VStack(spacing: 0) {
             if sessionState.isThreadMode {
                 QuickAIChatView(
                     isSavedSession: sessionState.isSavedQuickAI,
@@ -121,76 +122,49 @@ struct FloatingBarView: View {
                     messages: sessionState.threadMessages,
                     savedSessions: sessionState.isSavedQuickAI ? chatStore.sessions : [],
                     activeSessionID: sessionState.activeQuickAISessionID,
-                    availableModels: modelStore.allAvailableModels,
-                    selectedModelID: sessionState.selectedModelID ?? modelStore.selectedModelID,
-                    isWebSearchEnabled: sessionState.isWebSearchEnabled,
-                    hasWebSearchKey: KeychainManager.shared.tavilyAPIKey() != nil,
                     isBusy: sessionState.isBusy,
                     errorMessage: sessionState.errorMessage,
                     noticeMessage: sessionState.noticeMessage,
-                    composerRevision: sessionState.composerRevision,
-                    onSend: { question in
-                        send(question, intent: .ask)
-                    },
-                    onStop: onStop,
                     onClose: onClose,
                     onNewChat: onNewChat,
                     onSelectSession: onSelectSession,
                     onDeleteSession: onDeleteSession,
-                    onSelectModel: { modelID in
-                        onSelectModel?(modelID)
-                    },
-                    onToggleWebSearch: {
-                        if KeychainManager.shared.tavilyAPIKey() == nil {
-                            sessionState.showNotice(
-                                "Add a Tavily API key in Settings → Quick AI to enable web search."
-                            )
-                            return
-                        }
-                        sessionState.isWebSearchEnabled.toggle()
-                        UserDefaults.standard.set(
-                            sessionState.isWebSearchEnabled,
-                            forKey: FloatingBarSessionState.webSearchPreferenceKey
-                        )
-                    },
                     onClearError: { sessionState.clearError() },
                     onClearNotice: { sessionState.clearNotice() }
                 )
                 .transition(.opacity)
             } else {
-                VStack(spacing: 0) {
-                    // One even inset, roughly the corner radius, so the keys in the corners
-                    // never crowd the rounding.
-                    FloatingBarSourceStrip(
-                        appName: snapshot.appName,
-                        pid: snapshot.pid,
-                        preview: textPreview,
-                        onClose: onClose
-                    )
-                        .padding(.leading, 14)
-                        .padding(.trailing, 12)
-                        .padding(.top, 12)
-                        .modifier(DraggablePanelHeader())
-
-                    composerRow
-                        .padding(.leading, 14)
-                        .padding(.trailing, 12)
-                        .padding(.top, 10)
-                        .padding(.bottom, 12)
-
-                    if let answer = sessionState.answer {
-                        AnswerSection(answer: answer)
-                    }
-
-                    if let error = sessionState.errorMessage {
-                        RefineErrorBanner(message: error) { sessionState.clearError() }
-                    }
-
-                    if let notice = sessionState.noticeMessage {
-                        RefineNoticeBanner(message: notice) { sessionState.clearNotice() }
-                    }
-                }
+                FloatingBarSourceStrip(
+                    appName: snapshot.appName,
+                    pid: snapshot.pid,
+                    preview: textPreview,
+                    onClose: onClose
+                )
+                .padding(.leading, 14)
+                .padding(.trailing, 12)
+                .padding(.top, 12)
+                .modifier(DraggablePanelHeader())
                 .transition(.opacity)
+            }
+
+            composerRow
+                .padding(.leading, 14)
+                .padding(.trailing, 12)
+                .padding(.top, 10)
+                .padding(.bottom, sessionState.isThreadMode ? 10 : 12)
+
+            if !sessionState.isThreadMode {
+                if let answer = sessionState.answer {
+                    AnswerSection(answer: answer)
+                }
+
+                if let error = sessionState.errorMessage {
+                    RefineErrorBanner(message: error) { sessionState.clearError() }
+                }
+
+                if let notice = sessionState.noticeMessage {
+                    RefineNoticeBanner(message: notice) { sessionState.clearNotice() }
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -204,8 +178,8 @@ struct FloatingBarView: View {
         // A streaming answer grows the bar a line at a time; easing each step
         // keeps that from stuttering. The panel makes room first, as it grows
         // straight to the new height.
-        .animation(Self.growAnimation, value: sessionState.answer?.text)
-        .animation(.easeInOut(duration: 0.26), value: sessionState.isThreadMode)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: sessionState.isThreadMode)
+        .animation(reduceMotion ? nil : Self.growAnimation, value: sessionState.answer?.text)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
     }
 

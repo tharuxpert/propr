@@ -32,6 +32,9 @@ extension FloatingBarView {
     private var promptPlaceholder: String {
         // A stamp is landing where the placeholder would be.
         if quickPromptStamp != nil { return "" }
+        if sessionState.isThreadMode {
+            return sessionState.threadMessages.isEmpty ? "Ask anything…" : "Ask a follow-up…"
+        }
         if sessionState.isAskMode {
             // The source strip above already shows the captured text, so the
             // prompt needn't point at it.
@@ -61,20 +64,22 @@ extension FloatingBarView {
     /// for Ask, a turn arrow for a follow-up edit, a pencil for a first edit.
     var composerRow: some View {
         HStack(spacing: 10) {
-            Button(action: toggleAskMode) {
-                Image(systemName: modeSymbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .frame(width: 18)
-                    .contentTransition(.symbolEffect(.replace))
+            if !sessionState.isThreadMode {
+                Button(action: toggleAskMode) {
+                    Image(systemName: modeSymbol)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 18)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .disabled(sessionState.isBusy)
+                .help(
+                    sessionState.isAskMode
+                        ? "Ask: answers stay here and nothing in your text changes. Tab switches to Edit."
+                        : "Edit: changes your text. Tab switches to Ask."
+                )
             }
-            .buttonStyle(.plain)
-            .disabled(sessionState.isBusy)
-            .help(
-                sessionState.isAskMode
-                    ? "Ask: answers stay here and nothing in your text changes. Tab switches to Edit."
-                    : "Edit: changes your text. Tab switches to Ask."
-            )
 
             ComposerField(placeholder: promptPlaceholder, text: $prompt, submit: submitPrompt)
                 .focused($isPromptFocused)
@@ -86,6 +91,7 @@ extension FloatingBarView {
                     if let origin { promptTextOrigin = origin }
                 }
                 .onKeyPress(.tab) {
+                    guard !sessionState.isThreadMode else { return .ignored }
                     toggleAskMode()
                     return .handled
                 }
@@ -103,29 +109,41 @@ extension FloatingBarView {
                 }
                 .disabled(sessionState.isBusy)
 
-            // Gone once typing starts, so it never crowds a real instruction.
-            if prompt.isEmpty && quickPromptStamp == nil && !sessionState.isBusy {
-                ModeSwitchHint(
-                    target: sessionState.isAskMode ? "Edit" : "Ask",
-                    action: toggleAskMode
+            if sessionState.isThreadMode {
+                QuickAIComposerControls(
+                    availableModels: modelStore.allAvailableModels,
+                    selectedModelID: sessionState.selectedModelID ?? modelStore.selectedModelID,
+                    isWebSearchEnabled: sessionState.isWebSearchEnabled,
+                    hasWebSearchKey: KeychainManager.shared.tavilyAPIKey() != nil,
+                    isBusy: sessionState.isBusy,
+                    onSelectModel: { onSelectModel?($0) },
+                    onToggleWebSearch: toggleWebSearch
                 )
-                .transition(.opacity)
-            }
-
-            if let statusLabel {
-                Text(statusLabel)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            } else {
+                // Gone once typing starts, so it never crowds a real instruction.
+                if prompt.isEmpty && quickPromptStamp == nil && !sessionState.isBusy {
+                    ModeSwitchHint(
+                        target: sessionState.isAskMode ? "Edit" : "Ask",
+                        action: toggleAskMode
+                    )
                     .transition(.opacity)
-            }
-
-            if sessionState.hasAppliedResult && !sessionState.isBusy, let onUndo {
-                Button(action: onUndo) {
-                    Label("Undo", systemImage: "arrow.uturn.backward")
-                        .labelStyle(.titleAndIcon)
                 }
-                .buttonStyle(KeycapButtonStyle())
-                .help("Undo the last change")
+
+                if let statusLabel {
+                    Text(statusLabel)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .transition(.opacity)
+                }
+
+                if sessionState.hasAppliedResult && !sessionState.isBusy, let onUndo {
+                    Button(action: onUndo) {
+                        Label("Undo", systemImage: "arrow.uturn.backward")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(KeycapButtonStyle())
+                    .help("Undo the last change")
+                }
             }
 
             if sessionState.isBusy {
@@ -148,6 +166,17 @@ extension FloatingBarView {
         .animation(.easeOut(duration: 0.15), value: sessionState.isBusy)
     }
 
+    private func toggleWebSearch() {
+        guard KeychainManager.shared.tavilyAPIKey() != nil else {
+            sessionState.showNotice("Add a Tavily API key in Settings → Quick AI to enable web search.")
+            return
+        }
+        sessionState.isWebSearchEnabled.toggle()
+        UserDefaults.standard.set(
+            sessionState.isWebSearchEnabled, forKey: FloatingBarSessionState.webSearchPreferenceKey
+        )
+    }
+
     private func submitPrompt() {
         guard !trimmedPrompt.isEmpty else { return }
         send(trimmedPrompt, intent: sessionState.isAskMode ? .ask : .auto)
@@ -157,6 +186,7 @@ extension FloatingBarView {
         guard !sessionState.isBusy else { return }
         if intent == .ask {
             sessionState.startAskTurn(question: instruction)
+            if sessionState.isThreadMode { prompt = "" }
         } else {
             sessionState.startRequest()
         }

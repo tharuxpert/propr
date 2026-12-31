@@ -19,7 +19,7 @@ final class StreamingTextFade: NSObject {
     private var displayLink: CADisplayLink?
 
     /// Call straight after the text view's string has been replaced with `content`.
-    func textDidChange(to content: NSAttributedString) {
+    func textDidChange(to content: NSAttributedString, animated: Bool = true) {
         let previousLength = renderedLength
         renderedLength = content.length
 
@@ -27,7 +27,8 @@ final class StreamingTextFade: NSObject {
         // drawn again below, onto the new string.
         fades = fades.filter { $0.range.upperBound <= content.length }
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let reduceMotion = !animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if reduceMotion { fades.removeAll() }
         if content.length > previousLength, !reduceMotion {
             let added = NSRange(location: previousLength, length: content.length - previousLength)
             fades.append((added, CACurrentMediaTime()))

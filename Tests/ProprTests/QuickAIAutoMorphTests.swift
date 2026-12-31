@@ -5,6 +5,13 @@ import Testing
 @MainActor
 @Suite("Quick AI auto-morph and session state")
 struct QuickAIAutoMorphTests {
+    @Test("Compact model labels keep the variant and leave short aliases alone")
+    func compactModelLabel() {
+        #expect(QuickAIComposerControls.compactName("DeepSeek V4.1 Flash 1214") == "DeepSeek Flash")
+        #expect(QuickAIComposerControls.compactName("Local V2") == "Local V2")
+        #expect(QuickAIComposerControls.compactName("My custom writing model") == "My custom writing model")
+    }
+
     @Test("Turn 1 Ask stays compact, Turn 2 Ask auto-morphs to ephemeral thread")
     func autoMorphsOnSecondAskTurn() {
         let state = FloatingBarSessionState(startsInAskMode: true, isSavedQuickAI: false)
