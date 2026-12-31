@@ -7,10 +7,11 @@ struct QuickAIThreadTurnView: View {
     /// The outer thread normally handles all scrolling.
     private static let unboundedAnswerHeight: CGFloat = 10_000
 
-    // Initial panel width less thread margins, action column and bubble padding.
+    // Initial panel width less thread margins, trailing breathing room and bubble padding.
     @State private var textWidth: CGFloat = 640 - 28 - 40 - 16
 
     var body: some View {
+        let canCopy = item.isComplete && !item.answer.isEmpty
         let content = SearchAnswerFormatter.render(item.answer)
         let fittedHeight = AnswerTextSizing.height(
             for: content, width: textWidth, maxHeight: Self.unboundedAnswerHeight)
@@ -30,53 +31,56 @@ struct QuickAIThreadTurnView: View {
                     .background(Color.accentColor.opacity(0.18), in: .rect(cornerRadius: 14))
             }
 
-            HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
                 agentBubble(content: content, fittedHeight: fittedHeight)
+                    .padding(.trailing, 40)
 
-                // Reserve the same gutter while streaming so completion never reflows text.
-                Color.clear
-                    .frame(width: 40, height: 32)
-                    .overlay {
-                        if item.isComplete && !item.answer.isEmpty {
+                if canCopy || !item.sources.isEmpty {
+                    HStack(spacing: 6) {
+                        if canCopy {
                             AnswerCopyButton(content: content)
                         }
-                    }
-            }
-
-            if !item.sources.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(item.sources) { source in
-                            Button {
-                                if let url = URL(string: source.url) {
-                                    NSWorkspace.shared.open(url)
-                                }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "globe")
-                                        .font(.system(size: 9.5, weight: .medium))
-                                    Text(source.displayHost)
-                                        .font(.system(size: 10.5, weight: .medium))
-                                        .lineLimit(1)
-                                }
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(
-                                    Capsule()
-                                        .fill(Color.primary.opacity(0.06))
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .help(source.title.isEmpty ? source.url : "\(source.title)\n\(source.url)")
+                        if !item.sources.isEmpty {
+                            sourceLinks
                         }
                     }
+                    .padding(.leading, 2)
                 }
-                .padding(.leading, 2)
+            }
+        }
+    }
+
+    private var sourceLinks: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(item.sources) { source in
+                    Button {
+                        if let url = URL(string: source.url) {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "globe")
+                                .font(.system(size: 9.5, weight: .medium))
+                            Text(source.displayHost)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule()
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .help(source.title.isEmpty ? source.url : "\(source.title)\n\(source.url)")
+                }
             }
         }
     }

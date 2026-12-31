@@ -221,6 +221,9 @@ struct QuickAIChatView: View {
                 .onChange(of: messages.count) {
                     scrollToBottom(proxy: proxy, animated: true)
                 }
+                .onChange(of: messages.last?.isComplete) {
+                    scrollToBottom(proxy: proxy, animated: false)
+                }
                 .onChange(of: messages.last?.answer.count) {
                     scrollToBottom(proxy: proxy, animated: false)
                 }
