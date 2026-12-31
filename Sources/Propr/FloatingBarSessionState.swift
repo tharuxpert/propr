@@ -24,9 +24,6 @@ final class FloatingBarSessionState: ObservableObject {
     /// Active saved session metadata (only used when `isSavedQuickAI` is true).
     @Published var activeQuickAISessionID: UUID?
     @Published var activeQuickAISessionTitle: String?
-    /// Model used for requests in this panel (defaults to the Refine model;
-    /// switchable inline in thread mode).
-    @Published var selectedModelID: UUID?
     /// Whether the Quick AI web search tool (Tavily) is toggled on in this panel.
     @Published var isWebSearchEnabled: Bool
 
@@ -35,16 +32,13 @@ final class FloatingBarSessionState: ObservableObject {
     /// - Parameters:
     ///   - startsInAskMode: the mode chosen in Settings for a fresh bar.
     ///   - isSavedQuickAI: true for standalone ⌃×2 Quick AI sessions that persist to disk.
-    ///   - selectedModelID: initial model ID for this panel.
     init(
         startsInAskMode: Bool = false,
-        isSavedQuickAI: Bool = false,
-        selectedModelID: UUID? = nil
+        isSavedQuickAI: Bool = false
     ) {
         self.isAskMode = isSavedQuickAI ? true : startsInAskMode
         self.isSavedQuickAI = isSavedQuickAI
         self.isThreadMode = isSavedQuickAI
-        self.selectedModelID = selectedModelID
         let prefOn = UserDefaults.standard.object(forKey: Self.webSearchPreferenceKey) as? Bool ?? true
         self.isWebSearchEnabled = prefOn && (KeychainManager.shared.tavilyAPIKey() != nil)
     }
@@ -148,7 +142,7 @@ final class FloatingBarSessionState: ObservableObject {
     }
 
     /// Loads a saved Quick AI session (or clears to a blank New Chat when nil).
-    func loadSavedSession(_ session: QuickAIChatSession?, fallbackModelID: UUID?) {
+    func loadSavedSession(_ session: QuickAIChatSession?) {
         activeQuickAISessionID = session?.id
         activeQuickAISessionTitle = session?.title
         threadMessages = session?.messages.map {
@@ -160,7 +154,6 @@ final class FloatingBarSessionState: ObservableObject {
                 sources: $0.sources
             )
         } ?? []
-        selectedModelID = session?.modelID ?? fallbackModelID
         isThinking = false
         isTyping = false
         errorMessage = nil

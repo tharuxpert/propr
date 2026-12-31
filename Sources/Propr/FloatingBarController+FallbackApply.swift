@@ -33,7 +33,7 @@ extension FloatingBarController {
             recordCannot(reason, to: instruction)
             return nil
         case .answer(let answer):
-            recordAnswer(answer, to: instruction)
+            recordAnswer(answer, to: instruction, modelID: selection.id)
             return nil
         case .text(let text):
             rawAnswer = text

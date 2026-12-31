@@ -30,10 +30,8 @@ extension FloatingBarController {
         refineTask = Task { @MainActor in
             var pendingAXUndo: ApplyUndo?
             do {
-                let selectedFromPanel = sessionState.selectedModelID.flatMap { id in
-                    ModelStore.shared.allAvailableModels.first { $0.id == id }
-                }
-                guard let selection = selectedFromPanel ?? ModelStore.shared.selectedModel() else {
+                // Resolve at send time, even for chats restored from a different model.
+                guard let selection = ModelStore.shared.selectedModel() else {
                     sessionState.fail("No model selected. Add one in Settings.")
                     return
                 }

@@ -15,12 +15,10 @@ struct FloatingBarView: View {
     var onNewChat: (() -> Void)? = nil
     var onSelectSession: ((UUID) -> Void)? = nil
     var onDeleteSession: ((UUID) -> Void)? = nil
-    var onSelectModel: ((UUID) -> Void)? = nil
     /// Reports the content's natural height whenever it changes, so the panel can
     /// be sized to it. SwiftUI measures it; the panel does not size itself.
     var onContentHeightChange: ((CGFloat) -> Void)? = nil
 
-    let modelStore = ModelStore.shared
     private let chatStore = QuickAIChatStore.shared
 
     @State var prompt: String = ""

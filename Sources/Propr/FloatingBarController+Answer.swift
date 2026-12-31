@@ -79,7 +79,7 @@ extension FloatingBarController {
             sessionState.fail("The model returned an empty response.")
             return
         }
-        recordAnswer(answer, to: question, sources: collectedSources)
+        recordAnswer(answer, to: question, modelID: selection.id, sources: collectedSources)
     }
 
     // MARK: - Session history
@@ -93,7 +93,9 @@ extension FloatingBarController {
     /// Shows a finished answer and keeps it in the chat, so the next instruction can
     /// build on it ("use that word"). Saved Quick AI sessions (⌃×2) also persist
     /// the exchange to disk; ephemeral ⌘×2 threads never do.
-    func recordAnswer(_ answer: String, to question: String, sources: [WebSearchSource] = []) {
+    func recordAnswer(
+        _ answer: String, to question: String, modelID: UUID, sources: [WebSearchSource] = []
+    ) {
         sessionState.showAnswer(answer, to: question, isComplete: true)
         conversation.append(RefinementTurn(instruction: question, output: answer, kind: .answer))
         if sessionState.isSavedQuickAI {
@@ -101,7 +103,7 @@ extension FloatingBarController {
                 sessionID: sessionState.activeQuickAISessionID,
                 question: question,
                 answer: answer,
-                modelID: sessionState.selectedModelID,
+                modelID: modelID,
                 sources: sources
             )
             sessionState.activeQuickAISessionID = saved.id

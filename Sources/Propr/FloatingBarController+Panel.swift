@@ -25,8 +25,7 @@ extension FloatingBarController {
         contentHeight = 0
         sessionState = FloatingBarSessionState(
             startsInAskMode: RefinePreferences.startMode == .ask,
-            isSavedQuickAI: false,
-            selectedModelID: ModelStore.shared.selectedModelID
+            isSavedQuickAI: false
         )
         appliedRevisions = []
         conversation = []
@@ -64,13 +63,8 @@ extension FloatingBarController {
         contentHeight = 0
 
         let lastSession = QuickAIChatStore.shared.lastOpenedSession()
-        let fallbackModelID = ModelStore.shared.selectedModelID
-        sessionState = FloatingBarSessionState(
-            startsInAskMode: true,
-            isSavedQuickAI: true,
-            selectedModelID: lastSession?.modelID ?? fallbackModelID
-        )
-        sessionState.loadSavedSession(lastSession, fallbackModelID: fallbackModelID)
+        sessionState = FloatingBarSessionState(isSavedQuickAI: true)
+        sessionState.loadSavedSession(lastSession)
 
         appliedRevisions = []
         conversation = lastSession?.messages.map(\.refinementTurn) ?? []
@@ -117,7 +111,6 @@ extension FloatingBarController {
                 onNewChat: { [weak self] in self?.startNewQuickAIChat() },
                 onSelectSession: { [weak self] id in self?.switchQuickAISession(to: id) },
                 onDeleteSession: { [weak self] id in self?.deleteQuickAISession(id) },
-                onSelectModel: { [weak self] id in self?.selectQuickAIModel(id) },
                 onContentHeightChange: { [weak self, summonID] height in
                     // Not from inside SwiftUI's layout pass.
                     DispatchQueue.main.async {

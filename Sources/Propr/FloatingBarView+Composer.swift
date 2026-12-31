@@ -111,12 +111,9 @@ extension FloatingBarView {
 
             if sessionState.isThreadMode {
                 QuickAIComposerControls(
-                    availableModels: modelStore.allAvailableModels,
-                    selectedModelID: sessionState.selectedModelID ?? modelStore.selectedModelID,
                     isWebSearchEnabled: sessionState.isWebSearchEnabled,
                     hasWebSearchKey: KeychainManager.shared.tavilyAPIKey() != nil,
                     isBusy: sessionState.isBusy,
-                    onSelectModel: { onSelectModel?($0) },
                     onToggleWebSearch: toggleWebSearch
                 )
             } else {

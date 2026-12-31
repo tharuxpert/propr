@@ -172,8 +172,8 @@ struct QuickAIChatStoreTests {
         #expect(reloaded.lastOpenedSessionID == nil)
     }
 
-    @Test("updateModel updates session modelID and persists")
-    func updateModelPersists() throws {
+    @Test("Saved chat records the last model used for an exchange")
+    func lastExchangeModelPersists() throws {
         let dir = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let fileURL = dir.appendingPathComponent("chats.json")
@@ -184,13 +184,12 @@ struct QuickAIChatStoreTests {
         let created = store.recordExchange(
             sessionID: nil, question: "Q", answer: "A", modelID: modelA)
 
-        store.updateModel(modelB, for: created.id)
+        _ = store.recordExchange(
+            sessionID: created.id, question: "Follow-up", answer: "Next", modelID: modelB)
         #expect(store.session(id: created.id)?.modelID == modelB)
 
         let reloaded = QuickAIChatStore(fileURL: fileURL)
         #expect(reloaded.session(id: created.id)?.modelID == modelB)
-
-        reloaded.updateModel(nil, for: created.id)
-        #expect(reloaded.session(id: created.id)?.modelID == nil)
+        #expect(reloaded.session(id: created.id)?.messages.count == 2)
     }
 }

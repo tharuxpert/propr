@@ -185,12 +185,6 @@ final class QuickAIChatStore {
         save()
     }
 
-    func updateModel(_ modelID: UUID?, for sessionID: UUID) {
-        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
-        sessions[index].modelID = modelID
-        save()
-    }
-
     func deleteSession(_ id: UUID) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions.remove(at: index)

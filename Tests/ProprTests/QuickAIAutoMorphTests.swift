@@ -5,13 +5,6 @@ import Testing
 @MainActor
 @Suite("Quick AI auto-morph and session state")
 struct QuickAIAutoMorphTests {
-    @Test("Compact model labels keep the variant and leave short aliases alone")
-    func compactModelLabel() {
-        #expect(QuickAIComposerControls.compactName("DeepSeek V4.1 Flash 1214") == "DeepSeek Flash")
-        #expect(QuickAIComposerControls.compactName("Local V2") == "Local V2")
-        #expect(QuickAIComposerControls.compactName("My custom writing model") == "My custom writing model")
-    }
-
     @Test("Turn 1 Ask stays compact, Turn 2 Ask auto-morphs to ephemeral thread")
     func autoMorphsOnSecondAskTurn() {
         let state = FloatingBarSessionState(startsInAskMode: true, isSavedQuickAI: false)
@@ -66,24 +59,22 @@ struct QuickAIAutoMorphTests {
         #expect(state.threadMessages[0].isComplete)
     }
 
-    @Test("Loading a saved session restores messages, title, and model ID")
+    @Test("Loading a saved chat restores its messages even with an obsolete model ID")
     func loadSavedSession() {
-        let modelID = UUID()
         let session = QuickAIChatSession(
             title: "Chess rules",
             messages: [
                 QuickAIChatMessage(question: "Q1", answer: "A1"),
                 QuickAIChatMessage(question: "Q2", answer: "A2"),
             ],
-            modelID: modelID
+            modelID: UUID()
         )
 
         let state = FloatingBarSessionState(startsInAskMode: true, isSavedQuickAI: true)
-        state.loadSavedSession(session, fallbackModelID: UUID())
+        state.loadSavedSession(session)
 
         #expect(state.activeQuickAISessionID == session.id)
         #expect(state.activeQuickAISessionTitle == "Chess rules")
-        #expect(state.selectedModelID == modelID)
         #expect(state.threadMessages.count == 2)
         #expect(state.threadMessages[0].question == "Q1")
         #expect(state.threadMessages[1].answer == "A2")

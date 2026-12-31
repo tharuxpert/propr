@@ -81,7 +81,7 @@ extension FloatingBarController {
         case .answer(let answer):
             // A question about the text. The answer goes in the bar; nothing was
             // written to the document.
-            recordAnswer(answer, to: instruction)
+            recordAnswer(answer, to: instruction, modelID: selection.id)
             return nil
         case .text(let remaining):
             try await write(cursorFilter.receive(remaining))

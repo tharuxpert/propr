@@ -204,8 +204,7 @@ final class FloatingBarController {
         refineTask?.cancel()
         refineTask = nil
         conversation = []
-        let fallbackModelID = sessionState.selectedModelID ?? ModelStore.shared.selectedModelID
-        sessionState.loadSavedSession(nil, fallbackModelID: fallbackModelID)
+        sessionState.loadSavedSession(nil)
     }
 
     func switchQuickAISession(to id: UUID) {
@@ -216,7 +215,7 @@ final class FloatingBarController {
         refineTask = nil
         QuickAIChatStore.shared.selectSession(id)
         conversation = session.messages.map(\.refinementTurn)
-        sessionState.loadSavedSession(session, fallbackModelID: ModelStore.shared.selectedModelID)
+        sessionState.loadSavedSession(session)
     }
 
     func deleteQuickAISession(_ id: UUID) {
@@ -228,14 +227,7 @@ final class FloatingBarController {
             refineTask = nil
             let next = QuickAIChatStore.shared.lastOpenedSession()
             conversation = next?.messages.map(\.refinementTurn) ?? []
-            sessionState.loadSavedSession(next, fallbackModelID: ModelStore.shared.selectedModelID)
-        }
-    }
-
-    func selectQuickAIModel(_ modelID: UUID) {
-        sessionState.selectedModelID = modelID
-        if sessionState.isSavedQuickAI, let sessionID = sessionState.activeQuickAISessionID {
-            QuickAIChatStore.shared.updateModel(modelID, for: sessionID)
+            sessionState.loadSavedSession(next)
         }
     }
 
