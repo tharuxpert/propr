@@ -38,7 +38,7 @@ struct QuickAIThreadTurnView: View {
                     .frame(width: 40, height: 32)
                     .overlay {
                         if item.isComplete && !item.answer.isEmpty {
-                            AnswerCopyButton(text: content.string)
+                            AnswerCopyButton(content: content)
                         }
                     }
             }
@@ -128,7 +128,7 @@ struct QuickAIThreadTurnView: View {
 }
 
 private struct AnswerCopyButton: View {
-    let text: String
+    let content: NSAttributedString
     @State private var isHovered = false
     @State private var confirmation: UUID?
 
@@ -136,7 +136,7 @@ private struct AnswerCopyButton: View {
         let copied = confirmation != nil
         Button {
             NSPasteboard.general.clearContents()
-            if NSPasteboard.general.setString(text, forType: .string) {
+            if NSPasteboard.general.setString(AnswerMarkdownTable.plainText(content), forType: .string) {
                 confirmation = UUID()
             }
         } label: {

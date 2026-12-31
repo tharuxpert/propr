@@ -35,7 +35,7 @@ struct AnswerSection: View {
 
             // A real text view so code pills draw rounded with side padding —
             // SwiftUI Text can only paint sharp, padding-less fills. Hugs a short
-            // answer; a long one (lists, reflowed tables) scrolls once it reaches
+            // answer; a long one (lists, tables) scrolls once it reaches
             // the cap instead of being cut off. The height is measured with the
             // same insets the view uses, so the panel grows to fit it.
             AnswerTextView(
@@ -57,7 +57,7 @@ struct AnswerSection: View {
                         NSPasteboard.general.clearContents()
                         // Without markup characters, so `python hello.py`
                         // copies without its backticks.
-                        NSPasteboard.general.setString(content.string, forType: .string)
+                        NSPasteboard.general.setString(AnswerMarkdownTable.plainText(content), forType: .string)
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }

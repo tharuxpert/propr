@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		01CC00005F82501D0666A031 /* CustomEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8AFFC32E1AC72339FF6C95F /* CustomEndpoint.swift */; };
 		0668564EACF318EF188DA60D /* FloatingBarSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30FCFDD651B381B1CB0C16EE /* FloatingBarSurface.swift */; };
+		097FA53C095A5B10600F1F11 /* AnswerMarkdownTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A48AB25D1D9121D2E4089E /* AnswerMarkdownTable.swift */; };
 		0A3DF0F779C5054E40E4E39A /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 39D6C1C202E14BE0422D6C8C /* AppIntents.framework */; };
 		0E8881900935D3333541807E /* PracticeComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9F649228AD6CA85F4AC9C7 /* PracticeComponents.swift */; };
 		0EEC7B2658C50AF4AAF5FAD4 /* LookupSourceSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 806E065D9BFDDC014301C2C1 /* LookupSourceSwitch.swift */; };
@@ -116,6 +117,7 @@
 		CE15BBC3E89CAFBA6BB51E5A /* EndpointFormStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55182D4C55E3C524D8411004 /* EndpointFormStateTests.swift */; };
 		CE8205420BF8797CDC2D1195 /* AddCustomModelPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC10872D54A9342A016897AB /* AddCustomModelPopover.swift */; };
 		D0217EE3BBD7614C3BD9B071 /* FocusedFieldDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCEA06BE137990A3AEE04957 /* FocusedFieldDetector.swift */; };
+		D057BFE15EDC527E13DAFF98 /* AnswerMarkdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 250B9F8F08DE2E0ABAFAF71D /* AnswerMarkdownTests.swift */; };
 		D2F9DF94F2BE760FA09F0C95 /* SelectionCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E90C0D95E39B952432F396 /* SelectionCaptureService.swift */; };
 		D3A3D2DACA9F1EA6768491E5 /* ProviderIconTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EDBF67D5AB0E7B78279C7FC /* ProviderIconTests.swift */; };
 		D432BC1B9BAF017631270ED0 /* ModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20F0DCEF5DD510F6F6C0361E /* ModelStore.swift */; };
@@ -182,6 +184,7 @@
 		1F512087016E0425A46C15B0 /* ChatCompletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCompletionTests.swift; sourceTree = "<group>"; };
 		20F0DCEF5DD510F6F6C0361E /* ModelStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelStore.swift; sourceTree = "<group>"; };
 		22DC4FC1C585F2D0E2CA3095 /* ShortcutConflictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutConflictTests.swift; sourceTree = "<group>"; };
+		250B9F8F08DE2E0ABAFAF71D /* AnswerMarkdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerMarkdownTests.swift; sourceTree = "<group>"; };
 		27B316DE0C9B15677A8F028F /* QuickAIChatStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAIChatStoreTests.swift; sourceTree = "<group>"; };
 		28863A77F851BCCF52CE2C13 /* EndpointURLValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndpointURLValidator.swift; sourceTree = "<group>"; };
 		2A7527DEDC336FC1A984AB8C /* PasteboardSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardSnapshotTests.swift; sourceTree = "<group>"; };
@@ -270,6 +273,7 @@
 		C161A896EF80B4F2BB076235 /* CustomInstructions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomInstructions.swift; sourceTree = "<group>"; };
 		C197F608D48A2E2BF59FD20D /* QuickPromptsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPromptsTests.swift; sourceTree = "<group>"; };
 		C1AD4786ABDBFD6998F195A4 /* LocalTextWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalTextWriter.swift; sourceTree = "<group>"; };
+		C6A48AB25D1D9121D2E4089E /* AnswerMarkdownTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerMarkdownTable.swift; sourceTree = "<group>"; };
 		C7BFFA3826FC94C284D5D5A3 /* FloatingBarController+Panel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FloatingBarController+Panel.swift"; sourceTree = "<group>"; };
 		C9CEFC5E6FD2EEFA1A786DCB /* Propr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Propr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB212309517604983B9E3644 /* FnTapDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FnTapDetector.swift; sourceTree = "<group>"; };
@@ -374,6 +378,7 @@
 		2AF10F661557D17CDA86171B /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				C6A48AB25D1D9121D2E4089E /* AnswerMarkdownTable.swift */,
 				17DD9D1F32FA3C3DCA5128DF /* LookupBrowser.swift */,
 				E1BE06F78738B88BAA5E0909 /* LookupBrowserToolbar.swift */,
 				806E065D9BFDDC014301C2C1 /* LookupSourceSwitch.swift */,
@@ -434,6 +439,7 @@
 			isa = PBXGroup;
 			children = (
 				B2ACA74F8434B6D0BED913AF /* AILookupResponseTests.swift */,
+				250B9F8F08DE2E0ABAFAF71D /* AnswerMarkdownTests.swift */,
 				1CE881D5BDAA68335291B2EB /* ApplyTargetTests.swift */,
 				1F512087016E0425A46C15B0 /* ChatCompletionTests.swift */,
 				12E479F96E11A9CF371CC163 /* ControlDoubleTapDetectorTests.swift */,
@@ -706,6 +712,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				BDA200A0538074009E49888B /* AILookupResponseTests.swift in Sources */,
+				D057BFE15EDC527E13DAFF98 /* AnswerMarkdownTests.swift in Sources */,
 				28E2526107024D7426EAA254 /* ApplyTargetTests.swift in Sources */,
 				126530E8DEE7708B39A76F2F /* ChatCompletionTests.swift in Sources */,
 				FC4C4E89A9969AA505FCF0A2 /* ControlDoubleTapDetectorTests.swift in Sources */,
@@ -750,6 +757,7 @@
 				A2BFF895288CE647CFC5B8DD /* AccessibilityManager.swift in Sources */,
 				CE8205420BF8797CDC2D1195 /* AddCustomModelPopover.swift in Sources */,
 				DB1AB147EFB7204DEB438B13 /* AddModelsPopover.swift in Sources */,
+				097FA53C095A5B10600F1F11 /* AnswerMarkdownTable.swift in Sources */,
 				885DAFBE2453B32EEB5EC3D2 /* AppDelegate+Windows.swift in Sources */,
 				EBED5E2DFFB47F659EC1EB54 /* BuiltInProvider.swift in Sources */,
 				72072BAE61E249D43F7C75E3 /* ChatCompletionRequest.swift in Sources */,

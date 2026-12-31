@@ -156,7 +156,7 @@ struct SearchPanelTests {
     }
 
     @MainActor
-    @Test("AI answer renders Markdown and reflows tables for the narrow panel")
+    @Test("AI answers retain Markdown table headers and columns")
     func aiAnswerFormatting() {
         let answer = """
             **Integration** connects separate parts.
@@ -169,7 +169,13 @@ struct SearchPanelTests {
             """
         let rendered = SearchAnswerFormatter.render(answer)
         #expect(rendered.string.contains("Integration connects separate parts."))
-        #expect(rendered.string.contains("Slang\nMeaning: Social inclusion"))
+        #expect(rendered.string.contains("Term\nMeaning\nSlang\nSocial inclusion"))
+        let meaning = (rendered.string as NSString).range(of: "Meaning")
+        let style = rendered.attribute(.paragraphStyle, at: meaning.location, effectiveRange: nil)
+            as? NSParagraphStyle
+        let cell = style?.textBlocks.first as? NSTextTableBlock
+        #expect(cell?.startingColumn == 1)
+        #expect(cell?.table.numberOfColumns == 2)
         #expect(rendered.string.contains("See more."))
         #expect(!rendered.string.contains("**"))
         #expect(!rendered.string.contains("| --- |"))

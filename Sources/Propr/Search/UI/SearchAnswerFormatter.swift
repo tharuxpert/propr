@@ -8,38 +8,58 @@ enum SearchAnswerFormatter {
 
     static func render(_ answer: String) -> NSAttributedString {
         let output = NSMutableAttributedString(string: "")
-        let lines = normalizeBreaks(reflowTables(answer)).components(separatedBy: "\n")
-        var inCodeBlock = false
+        let lines = answer.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
+        var fence: String?
+        var index = 0
         var needsNewline = false
-        var lastWasBlank = true
+        var previousStyle: NSParagraphStyle = paragraphStyle()
 
-        /// Fence markers emit nothing at all (not even a separator), and runs of
-        /// blank lines collapse to one — otherwise a fenced block surrounded by
-        /// blank lines renders with double gaps above and below the code.
-        func append(_ part: NSAttributedString, collapseBlanks: Bool = true) {
-            let isBlank = part.length == 0
-            if collapseBlanks, isBlank, lastWasBlank { return }
+        func append(_ part: NSAttributedString, indent: CGFloat = 0) {
             if needsNewline {
-                output.append(NSAttributedString(string: "\n"))
+                output.append(NSAttributedString(
+                    string: "\n", attributes: [.paragraphStyle: previousStyle, .font: bodyFont]))
             }
-            output.append(part)
             needsNewline = true
-            lastWasBlank = isBlank
+            let start = output.length
+            output.append(part)
+            // Tables supply their own paragraph style for each cell.
+            if part.length > 0,
+               let style = part.attribute(.paragraphStyle, at: part.length - 1, effectiveRange: nil)
+                   as? NSParagraphStyle {
+                previousStyle = style
+            } else {
+                previousStyle = paragraphStyle(indent: indent)
+                output.addAttribute(.paragraphStyle, value: previousStyle,
+                                    range: NSRange(location: start, length: part.length))
+            }
         }
 
-        for originalLine in lines {
+        while index < lines.count {
+            let originalLine = lines[index]
+            index += 1
             let trimmed = originalLine.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") {
-                inCodeBlock.toggle()
-            } else if inCodeBlock {
-                // Blank lines inside a block are content, not gaps: keep them so
-                // the pill draws one continuous block around the code as written.
+            if let marker = fence {
+                if trimmed.hasPrefix(marker), trimmed.allSatisfy({ $0 == marker.first }) {
+                    fence = nil
+                    continue
+                }
                 append(NSAttributedString(
                     string: originalLine,
                     attributes: [.font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular),
                                  .foregroundColor: NSColor.labelColor,
-                                 .proprCode: true]),
-                       collapseBlanks: false)
+                                 .proprCode: true]))
+            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                let marker = trimmed.prefix { $0 == trimmed.first }
+                // A backtick in the info string makes this an inline span, not a fence.
+                if marker.first == "`", trimmed.dropFirst(marker.count).contains("`") {
+                    append(inline(originalLine, baseFont: bodyFont))
+                } else {
+                    fence = String(marker)
+                }
+            } else if let table = AnswerMarkdownTable.render(lines: lines, at: index - 1) {
+                append(table.text)
+                index = table.next
             } else {
                 var line = originalLine
                 let font = bodyFont
@@ -51,39 +71,50 @@ enum SearchAnswerFormatter {
                         string: String(repeating: "─", count: 16),
                         attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
                 } else if let heading = line.range(of: #"^\s{0,3}#{1,6}\s+"#, options: .regularExpression) {
+                    let level = line[heading].filter { $0 == "#" }.count
                     line.removeSubrange(heading)
-                    append(inline(line, baseFont: .systemFont(ofSize: 15, weight: .semibold)))
+                    let size = max(15, 21 - level * 2)
+                    append(inline(line, baseFont: .systemFont(ofSize: CGFloat(size), weight: .semibold)))
                 } else if let task = line.range(
                     of: #"^\s*[-*+]\s+\[[ xX]\]\s+"#, options: .regularExpression
                 ) {
                     let box = line[task].contains("x") || line[task].contains("X") ? "☑ " : "☐ "
-                    line.replaceSubrange(task, with: indent(of: line, in: task) + box)
-                    append(inline(line, baseFont: font))
+                    let prefix = indent(of: line, in: task) + box
+                    line.replaceSubrange(task, with: prefix)
+                    append(inline(line, baseFont: font), indent: width(of: prefix))
                 } else if let bullet = line.range(of: #"^\s*[-*+]\s+"#, options: .regularExpression) {
-                    line.replaceSubrange(bullet, with: indent(of: line, in: bullet) + "• ")
-                    append(inline(line, baseFont: font))
+                    let prefix = indent(of: line, in: bullet) + "• "
+                    line.replaceSubrange(bullet, with: prefix)
+                    append(inline(line, baseFont: font), indent: width(of: prefix))
                 } else if let quote = line.range(of: #"^\s{0,3}>\s?"#, options: .regularExpression) {
                     line.removeSubrange(quote)
                     let quoted = NSMutableAttributedString(string: "│ ", attributes: [
                         .font: font, .foregroundColor: NSColor.secondaryLabelColor])
                     quoted.append(inline(line, baseFont: font))
-                    append(quoted)
+                    append(quoted, indent: width(of: "│ "))
+                } else if let number = line.range(of: #"^\s*\d+[.)]\s+"#, options: .regularExpression) {
+                    append(inline(line, baseFont: font), indent: width(of: String(line[number])))
                 } else {
-                    // Numbered lists need no rewriting: "1. ..." reads as-is and the
-                    // inline pass below still styles any emphasis or code inside.
                     append(inline(line, baseFont: font))
                 }
             }
         }
 
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 3
-        output.addAttribute(.paragraphStyle, value: paragraph,
-                            range: NSRange(location: 0, length: output.length))
         return output
     }
 
-    private static func inline(_ line: String, baseFont: NSFont) -> NSAttributedString {
+    private static func width(of prefix: String) -> CGFloat {
+        (prefix as NSString).size(withAttributes: [.font: bodyFont]).width
+    }
+
+    private static func paragraphStyle(indent: CGFloat = 0) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 3
+        style.headIndent = indent
+        return style
+    }
+
+    static func inline(_ line: String, baseFont: NSFont) -> NSAttributedString {
         guard let parsed = try? AttributedString(
             markdown: line,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
@@ -120,8 +151,11 @@ enum SearchAnswerFormatter {
                 attributes[.link] = url
                 attributes[.foregroundColor] = NSColor.linkColor
             }
+            let text = String(parsed[run.range].characters)
+            let isCode = run.inlinePresentationIntent?.contains(.code) == true
             output.append(NSAttributedString(
-                string: String(parsed[run.range].characters), attributes: attributes))
+                string: isCode || !text.contains("<") ? text : normalizeBreaks(text),
+                attributes: attributes))
         }
         return output
     }
@@ -135,51 +169,5 @@ enum SearchAnswerFormatter {
     /// depth instead of flattening to the left edge.
     private static func indent(of line: String, in match: Range<String.Index>) -> String {
         String(line[match].prefix(while: { $0 == " " || $0 == "\t" }))
-    }
-
-    /// Tables are reformatted into stacked label/value lines so they remain
-    /// readable in the narrow floating panel without horizontal scrolling.
-    private static func reflowTables(_ text: String) -> String {
-        let lines = text.components(separatedBy: "\n")
-        var output: [String] = []
-        var index = 0
-        while index < lines.count {
-            guard index + 1 < lines.count,
-                let headers = tableCells(lines[index]), headers.count > 1,
-                let divider = tableCells(lines[index + 1]),
-                divider.count == headers.count, divider.allSatisfy(isDivider)
-            else {
-                output.append(lines[index])
-                index += 1
-                continue
-            }
-
-            index += 2
-            while index < lines.count, let cells = tableCells(lines[index]),
-                  cells.count == headers.count {
-                output.append("### \(cells[0])")
-                for column in 1..<cells.count where !cells[column].isEmpty {
-                    output.append("**\(headers[column]):** \(cells[column])")
-                }
-                output.append("")
-                index += 1
-            }
-        }
-        return output.joined(separator: "\n")
-    }
-
-    private static func tableCells(_ line: String) -> [String]? {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard trimmed.contains("|") else { return nil }
-        var cells = trimmed.split(separator: "|", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        if cells.first == "" { cells.removeFirst() }
-        if cells.last == "" { cells.removeLast() }
-        return cells.count > 1 ? cells : nil
-    }
-
-    private static func isDivider(_ cell: String) -> Bool {
-        cell.filter { $0 == "-" }.count >= 3
-            && cell.allSatisfy { $0 == "-" || $0 == ":" }
     }
 }
