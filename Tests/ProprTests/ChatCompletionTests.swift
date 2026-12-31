@@ -216,7 +216,7 @@ struct ChatCompletionTests {
     func askUsesAnswerPrompt() {
         var ask = request(original: "some text", instruction: "is this correct?")
         ask.intent = .ask
-        #expect(ask.systemPrompt == ChatCompletionRequest.askSystemPrompt)
+        #expect(ask.systemPrompt.hasPrefix(ChatCompletionRequest.askSystemPrompt))
         #expect(ask.systemPrompt.contains("never inserted"))
         #expect(ask.userPrompt.contains("<source_text>"))
     }

@@ -54,6 +54,14 @@ struct ChatCompletionRequest {
     /// The user's standing preferences from Settings, such as "use British
     /// spelling". Empty when none are set.
     var customInstructions: String = ""
+    /// When `true` in `.ask` mode, advertises the `web_search` function tool.
+    var enableWebSearchTool: Bool = false
+    /// Additional tool-calling turn messages (assistant `tool_calls` and `tool`
+    /// results) appended after `messages`.
+    var extraToolMessages: [[String: Any]] = []
+    /// Local date injected into Ask-mode system prompts so the model knows "today"
+    /// and does not ask the user for the date before searching.
+    var currentDate: Date = Date()
 
     /// Whether there is existing text to work on, as opposed to a request to write
     /// something from scratch.
@@ -151,8 +159,25 @@ struct ChatCompletionRequest {
         CustomInstructions.appended(customInstructions, to: intentPrompt)
     }
 
+    static let webSearchToolInstruction = """
+        You have a `web_search` tool for live events, current facts, documentation, or anything \
+        that may have changed recently. Never ask the user for today's date — use the current \
+        date above and call `web_search` directly whenever checking recent or time-sensitive \
+        facts. For recent releases, announcements, or breaking events, pass `topic: "news"` and \
+        an appropriate `time_range` (e.g. `"week"` or `"month"`). Prefer more recently published \
+        sources over older ones, and cite sources clearly with titles and links when referencing \
+        search results.
+        """
+
     private var intentPrompt: String {
-        if intent == .ask { return Self.askSystemPrompt }
+        if intent == .ask {
+            let dateLine = "Today is \(currentDate.formatted(date: .complete, time: .omitted))."
+            var prompt = Self.askSystemPrompt + "\n\n" + dateLine
+            if enableWebSearchTool {
+                prompt += "\n\n" + Self.webSearchToolInstruction
+            }
+            return prompt
+        }
 
         var prompt = hasOriginalText ? Self.refineSystemPrompt : Self.generateSystemPrompt
         prompt += "\n\n" + Self.answerInstruction
@@ -183,9 +208,13 @@ struct ChatCompletionRequest {
     }
 
     var payload: [String: Any] {
+        let payloadMessages: Any = extraToolMessages.isEmpty
+            ? messages
+            : (messages as [Any]) + (extraToolMessages as [Any])
+
         var payload: [String: Any] = [
             "model": selection.modelName,
-            "messages": messages,
+            "messages": payloadMessages,
             // No max_tokens: reasoning models count their thinking toward it, and
             // 2048 let them spend it all before writing a word. The provider's own
             // per-model limit applies instead.
@@ -193,6 +222,35 @@ struct ChatCompletionRequest {
         ]
         if stream {
             payload["stream"] = true
+        }
+        if enableWebSearchTool && intent == .ask {
+            payload["tools"] = [[
+                "type": "function",
+                "function": [
+                    "name": "web_search",
+                    "description": "Search the web for current events, live facts, documentation, or anything that may have changed recently.",
+                    "parameters": [
+                        "type": "object",
+                        "properties": [
+                            "query": [
+                                "type": "string",
+                                "description": "A concise web search query."
+                            ],
+                            "topic": [
+                                "type": "string",
+                                "enum": ["general", "news"],
+                                "description": "Use \"news\" for recent releases, announcements, or breaking events; otherwise \"general\"."
+                            ],
+                            "time_range": [
+                                "type": "string",
+                                "enum": ["day", "week", "month", "year"],
+                                "description": "Optional recency filter for time-sensitive queries (e.g. \"week\" or \"month\")."
+                            ]
+                        ],
+                        "required": ["query"]
+                    ]
+                ]
+            ]]
         }
         return payload
     }
@@ -328,39 +386,65 @@ enum ChatCompletionResponse {
         /// any final text in the same chunk. Reasoning models count their thinking
         /// toward the limit, so this can arrive with no text at all.
         case truncated(String)
+        /// An incremental chunk of a streamed function/tool call.
+        case toolCallDelta(index: Int, id: String?, name: String?, argumentsChunk: String?)
     }
 
     static func streamEvent(from line: String) -> StreamEvent {
-        guard line.hasPrefix("data: ") else { return .ignored }
+        streamEvents(from: line).first ?? .ignored
+    }
+
+    static func streamEvents(from line: String) -> [StreamEvent] {
+        guard line.hasPrefix("data: ") else { return [.ignored] }
 
         let payload = String(line.dropFirst(6))
         if payload.trimmingCharacters(in: .whitespacesAndNewlines) == "[DONE]" {
-            return .done
+            return [.done]
         }
 
         guard
             let data = payload.data(using: .utf8),
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
-            return .ignored
+            return [.ignored]
         }
 
         if json["error"] != nil {
-            return .failed(AIError.message(fromResponseBody: data))
+            return [.failed(AIError.message(fromResponseBody: data))]
         }
 
         guard
             let choices = json["choices"] as? [[String: Any]],
             let first = choices.first
         else {
-            return .ignored
+            return [.ignored]
         }
 
-        let content = (first["delta"] as? [String: Any])?["content"] as? String
+        let delta = first["delta"] as? [String: Any]
+        let content = delta?["content"] as? String
         if first["finish_reason"] as? String == "length" {
-            return .truncated(content ?? "")
+            return [.truncated(content ?? "")]
         }
-        guard let content else { return .ignored }
-        return .delta(content)
+
+        var events: [StreamEvent] = []
+        if let content {
+            events.append(.delta(content))
+        }
+        if let toolCalls = delta?["tool_calls"] as? [[String: Any]] {
+            for toolCall in toolCalls {
+                let index = toolCall["index"] as? Int ?? 0
+                let id = toolCall["id"] as? String
+                let function = toolCall["function"] as? [String: Any]
+                let name = function?["name"] as? String
+                let arguments = function?["arguments"] as? String
+                events.append(.toolCallDelta(
+                    index: index,
+                    id: id,
+                    name: name,
+                    argumentsChunk: arguments
+                ))
+            }
+        }
+        return events.isEmpty ? [.ignored] : events
     }
 }

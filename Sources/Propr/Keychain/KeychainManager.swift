@@ -7,6 +7,8 @@ import Security
 final class KeychainManager {
     static let shared = KeychainManager()
     
+    static let tavilyAPIKeyAccount = "tavily-api-key"
+
     private let service = "com.tharuxpert.Propr.llm-keys"
     
     private init() {}
@@ -81,6 +83,96 @@ final class KeychainManager {
         ]
         
         SecItemDelete(query as CFDictionary)
+    }
+
+    /// Stores or updates a named secret for a given Keychain account.
+    func saveSecret(_ value: String, account: String, label: String? = nil) throws {
+        guard let data = value.data(using: .utf8) else {
+            throw KeychainError.invalidData
+        }
+
+        let deleteQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(deleteQuery as CFDictionary)
+
+        let resolvedLabel = label ?? "Propr Secret - \(account)"
+        let addQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecAttrLabel as String: resolvedLabel
+        ]
+
+        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw KeychainError.unexpectedStatus(status)
+        }
+    }
+
+    /// Retrieves a named secret for a given Keychain account (if stored).
+    func secret(for account: String) throws -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+
+        if status == errSecItemNotFound {
+            return nil
+        }
+
+        guard status == errSecSuccess,
+              let data = item as? Data,
+              let value = String(data: data, encoding: .utf8) else {
+            throw KeychainError.unexpectedStatus(status)
+        }
+
+        return value
+    }
+
+    /// Deletes a named secret for a given Keychain account.
+    func deleteSecret(for account: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+
+        SecItemDelete(query as CFDictionary)
+    }
+
+    /// Returns the trimmed Tavily API key, or `nil` if absent or empty.
+    func tavilyAPIKey() -> String? {
+        guard let raw = try? secret(for: Self.tavilyAPIKeyAccount) else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Saves the trimmed Tavily API key, or deletes it if empty.
+    func saveTavilyAPIKey(_ key: String) throws {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            deleteTavilyAPIKey()
+            return
+        }
+        try saveSecret(trimmed, account: Self.tavilyAPIKeyAccount, label: "Propr Tavily API Key")
+    }
+
+    /// Deletes the stored Tavily API key.
+    func deleteTavilyAPIKey() {
+        deleteSecret(for: Self.tavilyAPIKeyAccount)
     }
     
     enum KeychainError: Error, LocalizedError {
