@@ -32,24 +32,24 @@ struct QuickAIThreadTurnView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(Color.accentColor.opacity(0.18), in: .rect(cornerRadius: 14))
+                    .modifier(BubbleCopyAction(alignment: .bottomTrailing, label: "Copy question") {
+                        item.question
+                    })
             }
 
             VStack(alignment: .leading, spacing: 3) {
                 agentBubble(content: content, textSize: textSize)
+                    .modifier(BubbleCopyAction(alignment: .bottomLeading, label: "Copy answer", enabled: canCopy) {
+                        AnswerMarkdownTable.plainText(content)
+                    })
                     .frame(maxWidth: maxBubbleWidth, alignment: .leading)
 
-                if canCopy || !item.sources.isEmpty {
-                    HStack(spacing: 6) {
-                        if canCopy {
-                            AnswerCopyButton(content: content)
-                        }
-                        if !item.sources.isEmpty {
-                            sourceLinks
-                        }
-                    }
-                    .padding(.leading, 2)
+                if !item.sources.isEmpty {
+                    sourceLinks.padding(.leading, 32)
                 }
             }
+            // Leave room below the last reply without shifting the thread on hover.
+            .padding(.bottom, canCopy && item.sources.isEmpty ? 26 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
@@ -129,8 +129,45 @@ struct QuickAIThreadTurnView: View {
     }
 }
 
-private struct AnswerCopyButton: View {
-    let content: NSAttributedString
+/// Anchor Copy to the actual bubble. The question's button sits in the
+/// free space to the right of the narrower answer below it.
+private struct BubbleCopyAction: ViewModifier {
+    let alignment: Alignment
+    let label: String
+    var enabled = true
+    let text: () -> String
+
+    @State private var overBubble = false
+    @State private var overButton = false
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onHover { overBubble = $0 }
+            .overlay(alignment: alignment) {
+                if enabled && visible {
+                    BubbleCopyButton(label: label, text: text)
+                        .onHover { overButton = $0 }
+                        .alignmentGuide(.bottom) { _ in 0 }
+                }
+            }
+            .task(id: overBubble || overButton) {
+                if overBubble || overButton {
+                    visible = true
+                } else if visible {
+                    // Allow the pointer to cross between the two tracking regions.
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                    visible = false
+                }
+            }
+    }
+}
+
+private struct BubbleCopyButton: View {
+    let label: String
+    let text: () -> String
     @State private var isHovered = false
     @State private var confirmation: UUID?
 
@@ -138,7 +175,7 @@ private struct AnswerCopyButton: View {
         let copied = confirmation != nil
         Button {
             NSPasteboard.general.clearContents()
-            if NSPasteboard.general.setString(AnswerMarkdownTable.plainText(content), forType: .string) {
+            if NSPasteboard.general.setString(text(), forType: .string) {
                 confirmation = UUID()
             }
         } label: {
@@ -150,8 +187,8 @@ private struct AnswerCopyButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(copied ? "Copied" : "Copy answer")
-        .help(copied ? "Copied" : "Copy answer")
+        .accessibilityLabel(copied ? "Copied" : label)
+        .help(copied ? "Copied" : label)
         .onHover { isHovered = $0 }
         .task(id: confirmation) {
             guard confirmation != nil else { return }
