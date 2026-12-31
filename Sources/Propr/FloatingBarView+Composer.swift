@@ -1,5 +1,29 @@
 import SwiftUI
 
+struct ComposerField: View {
+    let placeholder: String
+    @Binding var text: String
+    let submit: () -> Void
+
+    var body: some View {
+        TextField(placeholder, text: $text, axis: .vertical)
+            .textFieldStyle(.plain)
+            .font(.system(size: QuickPromptStamp.composerFontSize))
+            .lineLimit(1...5)
+            .onKeyPress(.return, phases: .down) { key in
+                guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
+                      !editor.hasMarkedText() else { return .ignored }
+                if key.modifiers.contains(.shift) {
+                    editor.insertNewlineIgnoringFieldEditor(nil)
+                } else {
+                    submit()
+                }
+                return .handled
+            }
+            .onSubmit(submit)
+    }
+}
+
 // The composer row: the mode key, the instruction field and its keys.
 extension FloatingBarView {
     /// With text captured the bar can edit it or answer about it, so the fresh
@@ -52,9 +76,7 @@ extension FloatingBarView {
                     : "Edit: changes your text. Tab switches to Ask."
             )
 
-            TextField(promptPlaceholder, text: $prompt)
-                .textFieldStyle(.plain)
-                .font(.system(size: QuickPromptStamp.composerFontSize))
+            ComposerField(placeholder: promptPlaceholder, text: $prompt, submit: submitPrompt)
                 .focused($isPromptFocused)
                 // Where a quick prompt's stamp lands.
                 .onGeometryChange(for: CGPoint?.self) { proxy in
@@ -66,9 +88,6 @@ extension FloatingBarView {
                 .onKeyPress(.tab) {
                     toggleAskMode()
                     return .handled
-                }
-                .onSubmit {
-                    submitPrompt()
                 }
                 .onAppear {
                     // Auto-focus the input as soon as the bar appears
