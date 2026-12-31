@@ -49,7 +49,7 @@ struct QuickAIThreadTurnView: View {
                 }
             }
             // Leave room below the last reply without shifting the thread on hover.
-            .padding(.bottom, canCopy && item.sources.isEmpty ? 26 : 0)
+            .padding(.bottom, canCopy && item.sources.isEmpty ? BubbleCopyButton.side : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
@@ -149,7 +149,9 @@ private struct BubbleCopyAction: ViewModifier {
                 if enabled && visible {
                     BubbleCopyButton(label: label, text: text)
                         .onHover { overButton = $0 }
-                        .alignmentGuide(.bottom) { _ in 0 }
+                        // Move the entire hit target below the bubble without
+                        // changing the bubble's alignment or the thread layout.
+                        .offset(y: BubbleCopyButton.side)
                 }
             }
             .task(id: overBubble || overButton) {
@@ -166,6 +168,8 @@ private struct BubbleCopyAction: ViewModifier {
 }
 
 private struct BubbleCopyButton: View {
+    static let side: CGFloat = 26
+
     let label: String
     let text: () -> String
     @State private var isHovered = false
@@ -182,7 +186,7 @@ private struct BubbleCopyButton: View {
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.primary.opacity(isHovered || copied ? 1 : 0.72))
-                .frame(width: 26, height: 26)
+                .frame(width: Self.side, height: Self.side)
                 .background(Color.primary.opacity(isHovered ? 0.10 : 0), in: .rect(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
