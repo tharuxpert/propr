@@ -59,10 +59,12 @@ final class SearchPanelController: NSObject {
         let size = NSSize(width: 520, height: 580)
         let panel = SearchPanel(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView, .resizable],
             backing: .buffered,
             defer: false
         )
+        // Leave room for the source switch, browser controls and a readable domain.
+        panel.contentMinSize = NSSize(width: 400, height: 300)
         panel.isFloatingPanel = true
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)))
@@ -220,7 +222,11 @@ final class SearchPanelController: NSObject {
         guard let screen else { return }
 
         let bounds = screen.visibleFrame
-        let size = panel.frame.size
+        // Reuse the user's size, including when reopening on a smaller display.
+        let size = NSSize(
+            width: min(panel.frame.width, bounds.width),
+            height: min(panel.frame.height, bounds.height)
+        )
         let origin: CGPoint
         if let point {
             origin = CGPoint(
