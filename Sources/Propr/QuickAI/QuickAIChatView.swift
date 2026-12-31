@@ -217,6 +217,7 @@ struct QuickAIChatView: View {
                         }
                     )
                 }
+                .scrollIndicators(.never, axes: .vertical)
                 .frame(height: min(max(threadContentHeight, Self.minThreadHeight), Self.maxThreadHeight))
                 .onChange(of: messages.count) {
                     scrollToBottom(proxy: proxy, animated: true)
