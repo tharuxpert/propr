@@ -17,20 +17,54 @@ extension FloatingBarController {
         // no "PROPR_ANS" fragment flashes up while it streams.
         var filter = StreamingReplyFilter()
         var passed = ""
-        for try await token in AIService.shared.refineStream(
-            original: originalText,
-            instruction: question,
-            history: history,
-            selection: selection,
-            apiKey: apiKey,
-            intent: .ask
-        ) {
-            try Task.checkCancellation()
-            passed += filter.receive(token)
-            let partial = filter.partialAnswer
-                ?? passed.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !partial.isEmpty {
-                sessionState.showAnswer(partial, to: question, isComplete: false)
+        var collectedSources: [WebSearchSource] = []
+
+        if sessionState.isThreadMode {
+            let tavilyKey = sessionState.isWebSearchEnabled
+                ? KeychainManager.shared.tavilyAPIKey()
+                : nil
+            for try await event in AIService.shared.quickAIStream(
+                original: originalText,
+                instruction: question,
+                history: history,
+                selection: selection,
+                apiKey: apiKey,
+                webSearchAPIKey: tavilyKey
+            ) {
+                try Task.checkCancellation()
+                switch event {
+                case .searchingWeb(let query):
+                    sessionState.setSearchingWeb(query)
+                case .searchCompleted(let sources):
+                    for source in sources where !collectedSources.contains(where: { $0.url == source.url }) {
+                        collectedSources.append(source)
+                    }
+                    sessionState.setSearchSources(collectedSources)
+                case .textDelta(let token):
+                    passed += filter.receive(token)
+                    let partial = filter.partialAnswer
+                        ?? passed.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !partial.isEmpty {
+                        sessionState.showAnswer(partial, to: question, isComplete: false)
+                    }
+                }
+            }
+        } else {
+            for try await token in AIService.shared.refineStream(
+                original: originalText,
+                instruction: question,
+                history: history,
+                selection: selection,
+                apiKey: apiKey,
+                intent: .ask
+            ) {
+                try Task.checkCancellation()
+                passed += filter.receive(token)
+                let partial = filter.partialAnswer
+                    ?? passed.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !partial.isEmpty {
+                    sessionState.showAnswer(partial, to: question, isComplete: false)
+                }
             }
         }
         try Task.checkCancellation()
@@ -45,7 +79,7 @@ extension FloatingBarController {
             sessionState.fail("The model returned an empty response.")
             return
         }
-        recordAnswer(answer, to: question)
+        recordAnswer(answer, to: question, sources: collectedSources)
     }
 
     // MARK: - Session history
@@ -57,10 +91,22 @@ extension FloatingBarController {
     }
 
     /// Shows a finished answer and keeps it in the chat, so the next instruction can
-    /// build on it ("use that word").
-    func recordAnswer(_ answer: String, to question: String) {
+    /// build on it ("use that word"). Saved Quick AI sessions (⌃×2) also persist
+    /// the exchange to disk; ephemeral ⌘×2 threads never do.
+    func recordAnswer(_ answer: String, to question: String, sources: [WebSearchSource] = []) {
         sessionState.showAnswer(answer, to: question, isComplete: true)
         conversation.append(RefinementTurn(instruction: question, output: answer, kind: .answer))
+        if sessionState.isSavedQuickAI {
+            let saved = QuickAIChatStore.shared.recordExchange(
+                sessionID: sessionState.activeQuickAISessionID,
+                question: question,
+                answer: answer,
+                modelID: sessionState.selectedModelID,
+                sources: sources
+            )
+            sessionState.activeQuickAISessionID = saved.id
+            sessionState.activeQuickAISessionTitle = saved.title
+        }
         localSessionEvents?.onAnswer(sessionState.isAskMode)
     }
 

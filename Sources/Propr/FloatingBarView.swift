@@ -12,9 +12,16 @@ struct FloatingBarView: View {
     let onStop: () -> Void
     let onClose: () -> Void
     var onUndo: (() -> Void)? = nil
+    var onNewChat: (() -> Void)? = nil
+    var onSelectSession: ((UUID) -> Void)? = nil
+    var onDeleteSession: ((UUID) -> Void)? = nil
+    var onSelectModel: ((UUID) -> Void)? = nil
     /// Reports the content's natural height whenever it changes, so the panel can
     /// be sized to it. SwiftUI measures it; the panel does not size itself.
     var onContentHeightChange: ((CGFloat) -> Void)? = nil
+
+    private let modelStore = ModelStore.shared
+    private let chatStore = QuickAIChatStore.shared
 
     @State var prompt: String = ""
     @FocusState var isPromptFocused: Bool
@@ -101,38 +108,88 @@ struct FloatingBarView: View {
         }
     }
 
-    /// The bar itself: the source strip, the composer and whatever the last request
-    /// produced.
+    /// The bar itself: either the compact source/composer bar or the Raycast-style
+    /// Quick AI thread view (when opened via ⌃×2 or auto-morphed on Turn 2+).
     private var bar: some View {
-        VStack(spacing: 0) {
-            // One even inset, roughly the corner radius, so the keys in the corners
-            // never crowd the rounding.
-            FloatingBarSourceStrip(
-                appName: snapshot.appName,
-                pid: snapshot.pid,
-                preview: textPreview,
-                onClose: onClose
-            )
-                .padding(.leading, 14)
-                .padding(.trailing, 12)
-                .padding(.top, 12)
+        Group {
+            if sessionState.isThreadMode {
+                QuickAIChatView(
+                    isSavedSession: sessionState.isSavedQuickAI,
+                    sourceAppName: snapshot.appName == "—" ? nil : snapshot.appName,
+                    sourceAppPID: snapshot.pid,
+                    sessionTitle: sessionState.activeQuickAISessionTitle,
+                    messages: sessionState.threadMessages,
+                    savedSessions: sessionState.isSavedQuickAI ? chatStore.sessions : [],
+                    activeSessionID: sessionState.activeQuickAISessionID,
+                    availableModels: modelStore.allAvailableModels,
+                    selectedModelID: sessionState.selectedModelID ?? modelStore.selectedModelID,
+                    isWebSearchEnabled: sessionState.isWebSearchEnabled,
+                    hasWebSearchKey: KeychainManager.shared.tavilyAPIKey() != nil,
+                    isBusy: sessionState.isBusy,
+                    errorMessage: sessionState.errorMessage,
+                    noticeMessage: sessionState.noticeMessage,
+                    composerRevision: sessionState.composerRevision,
+                    onSend: { question in
+                        send(question, intent: .ask)
+                    },
+                    onStop: onStop,
+                    onClose: onClose,
+                    onNewChat: onNewChat,
+                    onSelectSession: onSelectSession,
+                    onDeleteSession: onDeleteSession,
+                    onSelectModel: { modelID in
+                        onSelectModel?(modelID)
+                    },
+                    onToggleWebSearch: {
+                        if KeychainManager.shared.tavilyAPIKey() == nil {
+                            sessionState.showNotice(
+                                "Add a Tavily API key in Settings → Quick AI to enable web search."
+                            )
+                            return
+                        }
+                        sessionState.isWebSearchEnabled.toggle()
+                        UserDefaults.standard.set(
+                            sessionState.isWebSearchEnabled,
+                            forKey: FloatingBarSessionState.webSearchPreferenceKey
+                        )
+                    },
+                    onClearError: { sessionState.clearError() },
+                    onClearNotice: { sessionState.clearNotice() }
+                )
+                .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    // One even inset, roughly the corner radius, so the keys in the corners
+                    // never crowd the rounding.
+                    FloatingBarSourceStrip(
+                        appName: snapshot.appName,
+                        pid: snapshot.pid,
+                        preview: textPreview,
+                        onClose: onClose
+                    )
+                        .padding(.leading, 14)
+                        .padding(.trailing, 12)
+                        .padding(.top, 12)
 
-            composerRow
-                .padding(.leading, 14)
-                .padding(.trailing, 12)
-                .padding(.top, 10)
-                .padding(.bottom, 12)
+                    composerRow
+                        .padding(.leading, 14)
+                        .padding(.trailing, 12)
+                        .padding(.top, 10)
+                        .padding(.bottom, 12)
 
-            if let answer = sessionState.answer {
-                AnswerSection(answer: answer)
-            }
+                    if let answer = sessionState.answer {
+                        AnswerSection(answer: answer)
+                    }
 
-            if let error = sessionState.errorMessage {
-                RefineErrorBanner(message: error) { sessionState.clearError() }
-            }
+                    if let error = sessionState.errorMessage {
+                        RefineErrorBanner(message: error) { sessionState.clearError() }
+                    }
 
-            if let notice = sessionState.noticeMessage {
-                RefineNoticeBanner(message: notice) { sessionState.clearNotice() }
+                    if let notice = sessionState.noticeMessage {
+                        RefineNoticeBanner(message: notice) { sessionState.clearNotice() }
+                    }
+                }
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity)
@@ -148,6 +205,7 @@ struct FloatingBarView: View {
         // keeps that from stuttering. The panel makes room first, as it grows
         // straight to the new height.
         .animation(Self.growAnimation, value: sessionState.answer?.text)
+        .animation(.easeInOut(duration: 0.26), value: sessionState.isThreadMode)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
     }
 

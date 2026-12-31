@@ -4,6 +4,7 @@ import SwiftUI
 /// off, and any system shortcut it collides with.
 struct ShortcutsSettingsView: View {
     @AppStorage(TriggerPreferences.refineDoubleTapKey) private var refineEnabled = true
+    @AppStorage(TriggerPreferences.quickAIDoubleTapKey) private var quickAIEnabled = true
     @AppStorage(TriggerPreferences.fnLookupKey) private var fnEnabled = true
     @AppStorage(TriggerPreferences.forceClickLookupKey) private var forceClickEnabled = true
 
@@ -30,6 +31,19 @@ struct ShortcutsSettingsView: View {
                             }
                             SettingsNote(
                                 "Opens the floating bar in any text field. You can also choose Show Floating Bar from the menu bar icon."
+                            )
+                        }
+                    }
+                }
+
+                Section {
+                    SettingsRow("Quick AI") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle(isOn: $quickAIEnabled) {
+                                shortcutLabel(keys: ["⌃", "⌃"], text: "Double-tap Control")
+                            }
+                            SettingsNote(
+                                "Opens the Quick AI chat panel anywhere without capturing text from the current app. Conversations are saved locally."
                             )
                         }
                     }

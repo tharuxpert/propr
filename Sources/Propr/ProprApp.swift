@@ -45,11 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var searchTriggerService: SearchTriggerService?
     private var searchGeneration = 0
 
-    // Double-tap Command key detection for quick summon
+    // Double-tap modifier detection for quick summon
     private let commandTapDetector = CommandDoubleTapDetector()
+    private let controlTapDetector = ControlDoubleTapDetector()
     private var commandKeyMonitor: Any?
     /// Sees the presses in Propr's own windows, which the global monitor never does.
-    /// Only onboarding's practice acts on them.
+    /// Onboarding's practice acts on ⌘×2; ⌃×2 works from Propr's windows too.
     private var commandKeyLocalMonitor: Any?
 
     // Lazily-created windows presented manually via NSWindow + NSHostingView.
@@ -61,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var settingsWindow: NSWindow?
 
     static let summonFloatingBarNotification = Notification.Name("ProprSummonFloatingBar")
+    static let summonQuickAINotification = Notification.Name("ProprSummonQuickAI")
 
     /// True when Xcode launched this process as the host for the unit tests.
     static var isHostingTests: Bool {
@@ -100,6 +102,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             Task { @MainActor in
                 self?.summonFloatingBar()
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: Self.summonQuickAINotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.summonQuickAI()
             }
         }
 
@@ -182,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // task. keyCode is only valid on keyboard events, so mouse events skip it.
         guard event.type == .flagsChanged else {
             Task { @MainActor in
+                AppDelegate.shared?.controlTapDetector.interrupt()
                 guard !onlyForPractice || PracticeField.active != nil else { return }
                 AppDelegate.shared?.commandTapDetector.interrupt()
             }
@@ -194,6 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Enqueue onto the main actor. Creating a Task does not ask the runtime which
         // executor we are currently on, which is the call that was failing.
         Task { @MainActor in
+            AppDelegate.shared?.handleControlFlagsChanged(keyCode: keyCode, flags: flags, at: time)
             guard !onlyForPractice || PracticeField.active != nil else { return }
             AppDelegate.shared?.handleCommandFlagsChanged(keyCode: keyCode, flags: flags, at: time)
         }
@@ -207,6 +221,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         {
             summonFloatingBar()
         }
+    }
+
+    /// Feeds a modifier change to the Control detector, summoning Quick AI on a double tap.
+    @MainActor
+    private func handleControlFlagsChanged(keyCode: UInt16, flags: NSEvent.ModifierFlags, at time: TimeInterval) {
+        if controlTapDetector.flagsChanged(keyCode: keyCode, flags: flags, at: time),
+            TriggerPreferences.quickAIDoubleTapEnabled
+        {
+            summonQuickAI()
+        }
+    }
+
+    @MainActor
+    func summonQuickAI() {
+        guard ModelStore.shared.selectedModel() != nil else { return }
+        searchGeneration += 1
+        searchPanelController.hide()
+        if floatingBarController.isVisible && floatingBarController.sessionState.isSavedQuickAI {
+            floatingBarController.panel?.makeKey()
+            return
+        }
+        floatingBarController.summonQuickAI()
     }
 
     @MainActor

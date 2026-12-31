@@ -6,6 +6,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case general
     case shortcuts
     case refine
+    case quickAI
     case lookup
     case models
     case about
@@ -17,6 +18,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .shortcuts: return "Shortcuts"
         case .refine: return "Refine"
+        case .quickAI: return "Quick AI"
         case .lookup: return "Lookup"
         case .models: return "Models"
         case .about: return "About"
@@ -28,6 +30,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: return "gearshape"
         case .shortcuts: return "command"
         case .refine: return "wand.and.stars"
+        case .quickAI: return "bubble.left.and.text.bubble.right"
         case .lookup: return "magnifyingglass"
         case .models: return "cpu"
         case .about: return "info.circle"
@@ -43,6 +46,7 @@ extension SettingsSection {
         case .general: return AnyView(GeneralSettingsView())
         case .shortcuts: return AnyView(ShortcutsSettingsView())
         case .refine: return AnyView(RefineSettingsView())
+        case .quickAI: return AnyView(QuickAISettingsView())
         case .lookup: return AnyView(LookupSettingsView())
         case .models: return AnyView(ModelsSettingsView())
         case .about: return AnyView(AboutSettingsView())

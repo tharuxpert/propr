@@ -15,8 +15,12 @@ extension FloatingBarView {
 
     /// Only while nothing has been typed: a pill sends its own instruction, so it
     /// would throw a typed one away. A stamp in flight sends them back too.
+    /// Never shown in thread mode (Quick AI or auto-morphed composer).
     var showsQuickPrompts: Bool {
-        prompt.isEmpty && quickPromptStamp == nil && !quickPrompts(for: quickPromptMode).isEmpty
+        !sessionState.isThreadMode
+            && prompt.isEmpty
+            && quickPromptStamp == nil
+            && !quickPrompts(for: quickPromptMode).isEmpty
     }
 
     @ViewBuilder

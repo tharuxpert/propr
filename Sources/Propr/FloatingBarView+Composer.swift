@@ -155,7 +155,11 @@ extension FloatingBarView {
 
     func send(_ instruction: String, intent: RefineIntent) {
         guard !sessionState.isBusy else { return }
-        sessionState.startRequest()
+        if intent == .ask {
+            sessionState.startAskTurn(question: instruction)
+        } else {
+            sessionState.startRequest()
+        }
         onRefine(instruction, intent)
     }
 

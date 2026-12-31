@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 
@@ -22,7 +23,11 @@ extension FloatingBarController {
         // Fresh ID so SwiftUI recreates the view and resets all @State (prompt, hasApplied, etc.)
         summonID = UUID()
         contentHeight = 0
-        sessionState = FloatingBarSessionState(startsInAskMode: RefinePreferences.startMode == .ask)
+        sessionState = FloatingBarSessionState(
+            startsInAskMode: RefinePreferences.startMode == .ask,
+            isSavedQuickAI: false,
+            selectedModelID: ModelStore.shared.selectedModelID
+        )
         appliedRevisions = []
         conversation = []
         lastApplyUndo = nil
@@ -45,6 +50,48 @@ extension FloatingBarController {
         logTarget(snapshot: snapshot)
         currentSnapshot = snapshot
 
+        presentPanel(for: snapshot)
+    }
+
+    /// Presents standalone Quick AI (⌃×2): skips AX/text capture completely and
+    /// restores the last saved Quick AI session.
+    func showQuickAICentered() {
+        print("[Propr Bar] summon — showing Quick AI panel")
+
+        refineTask?.cancel()
+        refineTask = nil
+        summonID = UUID()
+        contentHeight = 0
+
+        let lastSession = QuickAIChatStore.shared.lastOpenedSession()
+        let fallbackModelID = ModelStore.shared.selectedModelID
+        sessionState = FloatingBarSessionState(
+            startsInAskMode: true,
+            isSavedQuickAI: true,
+            selectedModelID: lastSession?.modelID ?? fallbackModelID
+        )
+        sessionState.loadSavedSession(lastSession, fallbackModelID: fallbackModelID)
+
+        appliedRevisions = []
+        conversation = lastSession?.messages.map(\.refinementTurn) ?? []
+        lastApplyUndo = nil
+
+        localApplyTarget = nil
+        localSessionEvents = nil
+        localSessionCancellable = nil
+        applyTargetElement = nil
+        applyTargetPID = 0
+        applyStrategy = .clipboardPaste
+        fallbackReplacesExistingInput = false
+
+        let emptySnapshot = FieldSnapshot(
+            appName: "—", pid: 0, fullText: "", selectedText: nil, role: nil)
+        currentSnapshot = emptySnapshot
+
+        presentPanel(for: emptySnapshot)
+    }
+
+    private func presentPanel(for snapshot: FieldSnapshot) {
         ensurePanelExists()
         guard let panel, let hosting = hostingView else { return }
 
@@ -58,6 +105,10 @@ extension FloatingBarController {
                 onStop: { [weak self] in self?.stopRefine() },
                 onClose: { [weak self] in self?.hide() },
                 onUndo: { [weak self] in self?.undoLastApply() },
+                onNewChat: { [weak self] in self?.startNewQuickAIChat() },
+                onSelectSession: { [weak self] id in self?.switchQuickAISession(to: id) },
+                onDeleteSession: { [weak self] id in self?.deleteQuickAISession(id) },
+                onSelectModel: { [weak self] id in self?.selectQuickAIModel(id) },
                 onContentHeightChange: { [weak self] height in
                     // Not from inside SwiftUI's layout pass.
                     DispatchQueue.main.async {
@@ -128,16 +179,49 @@ extension FloatingBarController {
 
         if recenter {
             centerPanel(size: size)
+            hosting.setFrameSize(size)
+            // The window shadow traces the drawn shapes, which just changed.
+            panel.invalidateShadow()
         } else {
-            // Grow downward: keep the top edge put. AppKit origins are bottom-left.
             let current = panel.frame
-            let origin = CGPoint(x: current.origin.x, y: current.maxY - size.height)
-            panel.setFrame(NSRect(origin: origin, size: size), display: true)
-        }
+            let widthChanged = abs(size.width - current.width) > 0.5
+            // Expand symmetrically around center when switching width, and keep the
+            // top edge pinned so the panel grows downward. AppKit origins are bottom-left.
+            var origin = CGPoint(
+                x: widthChanged ? current.midX - size.width / 2 : current.origin.x,
+                y: current.maxY - size.height
+            )
+            if let visibleFrame = (panel.screen ?? NSScreen.main)?.visibleFrame {
+                let insetFrame = visibleFrame.insetBy(dx: 16, dy: 16)
+                origin.x = min(
+                    max(origin.x, insetFrame.minX),
+                    max(insetFrame.minX, insetFrame.maxX - size.width)
+                )
+                origin.y = min(
+                    max(origin.y, insetFrame.minY),
+                    max(insetFrame.minY, insetFrame.maxY - size.height)
+                )
+            }
+            let targetFrame = NSRect(origin: origin, size: size)
 
-        hosting.setFrameSize(size)
-        // The window shadow traces the drawn shapes, which just changed.
-        panel.invalidateShadow()
+            if widthChanged {
+                NSAnimationContext.runAnimationGroup({ ctx in
+                    ctx.duration = 0.28
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    ctx.allowsImplicitAnimation = true
+                    panel.animator().setFrame(targetFrame, display: true)
+                }, completionHandler: { [weak panel] in
+                    Task { @MainActor in
+                        panel?.invalidateShadow()
+                    }
+                })
+            } else {
+                panel.setFrame(targetFrame, display: true)
+                hosting.setFrameSize(size)
+                // The window shadow traces the drawn shapes, which just changed.
+                panel.invalidateShadow()
+            }
+        }
     }
 
     /// Watches the session state so the panel can grow/shrink as content changes.
@@ -239,6 +323,7 @@ extension FloatingBarController {
                     onUndo: nil
                 )))
         hosting.frame = contentRect
+        hosting.autoresizingMask = [.width, .height]
         // The panel is sized by hand from the height SwiftUI reports. Left to the
         // hosting view's constraints, AppKit grows the window from its bottom edge
         // first, jumping the bar up before it is moved back.
@@ -253,7 +338,12 @@ extension FloatingBarController {
     /// The bar's resting size: the source strip over the composer row.
     /// `sizePanelToFitContent` grows past this when needed (a wrapped error message)
     /// but never below it.
-    var baseContentSize: NSSize { NSSize(width: 500, height: 74) }
+    var baseContentSize: NSSize {
+        if sessionState.isThreadMode {
+            return NSSize(width: 640, height: 500)
+        }
+        return NSSize(width: 500, height: 74)
+    }
 
     func viewSize(for snapshot: FieldSnapshot) -> NSSize {
         baseContentSize

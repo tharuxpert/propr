@@ -60,13 +60,22 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func buildMainMenu() -> NSMenu {
         let menu = NSMenu()
         
-        // Show Floating Bar, only once the bar can do something: without Accessibility
-        // it cannot read the field, and without a model every refine fails.
-        if AccessibilityManager.shared.hasPermission && ModelStore.shared.selectedModel() != nil {
+        // Show Floating Bar (requires Accessibility + a model) and Quick AI (requires a model).
+        let hasModel = ModelStore.shared.selectedModel() != nil
+        var addedSummonSection = false
+        if AccessibilityManager.shared.hasPermission && hasModel {
             let showBar = NSMenuItem(title: "Show Floating Bar", action: #selector(showFloatingBar), keyEquivalent: "")
             showBar.target = self
             menu.addItem(showBar)
-
+            addedSummonSection = true
+        }
+        if hasModel {
+            let showQuickAI = NSMenuItem(title: "Quick AI", action: #selector(showQuickAI), keyEquivalent: "")
+            showQuickAI.target = self
+            menu.addItem(showQuickAI)
+            addedSummonSection = true
+        }
+        if addedSummonSection {
             menu.addItem(.separator())
         }
         
@@ -211,6 +220,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     
     @objc private func showFloatingBar() {
         NotificationCenter.default.post(name: AppDelegate.summonFloatingBarNotification, object: nil)
+    }
+
+    @objc private func showQuickAI() {
+        NotificationCenter.default.post(name: AppDelegate.summonQuickAINotification, object: nil)
     }
     
     @objc private func selectModel(_ sender: NSMenuItem) {

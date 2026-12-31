@@ -10,7 +10,11 @@ import Testing
 struct SettingsSectionTests {
     @Test("The tab bar lists the app's panes in a stable order")
     func order() {
-        #expect(SettingsSection.allCases == [.general, .shortcuts, .refine, .lookup, .models, .about])
+        #expect(
+            SettingsSection.allCases == [
+                .general, .shortcuts, .refine, .quickAI, .lookup, .models, .about,
+            ]
+        )
     }
 
     @Test("Every pane has its own title and icon")

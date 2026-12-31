@@ -191,6 +191,52 @@ final class FloatingBarController {
         summon()
     }
 
+    /// Summon standalone Quick AI (⌃×2) without capturing any text or AX target
+    /// from the frontmost app. Restores the last saved Quick AI thread.
+    func summonQuickAI() {
+        showQuickAICentered()
+    }
+
+    func startNewQuickAIChat() {
+        guard sessionState.isSavedQuickAI else { return }
+        refineTask?.cancel()
+        refineTask = nil
+        conversation = []
+        let fallbackModelID = sessionState.selectedModelID ?? ModelStore.shared.selectedModelID
+        sessionState.loadSavedSession(nil, fallbackModelID: fallbackModelID)
+    }
+
+    func switchQuickAISession(to id: UUID) {
+        guard sessionState.isSavedQuickAI,
+              let session = QuickAIChatStore.shared.session(id: id)
+        else { return }
+        refineTask?.cancel()
+        refineTask = nil
+        QuickAIChatStore.shared.selectSession(id)
+        conversation = session.messages.map(\.refinementTurn)
+        sessionState.loadSavedSession(session, fallbackModelID: ModelStore.shared.selectedModelID)
+    }
+
+    func deleteQuickAISession(_ id: UUID) {
+        guard sessionState.isSavedQuickAI else { return }
+        let deletingActive = sessionState.activeQuickAISessionID == id
+        QuickAIChatStore.shared.deleteSession(id)
+        if deletingActive {
+            refineTask?.cancel()
+            refineTask = nil
+            let next = QuickAIChatStore.shared.lastOpenedSession()
+            conversation = next?.messages.map(\.refinementTurn) ?? []
+            sessionState.loadSavedSession(next, fallbackModelID: ModelStore.shared.selectedModelID)
+        }
+    }
+
+    func selectQuickAIModel(_ modelID: UUID) {
+        sessionState.selectedModelID = modelID
+        if sessionState.isSavedQuickAI, let sessionID = sessionState.activeQuickAISessionID {
+            QuickAIChatStore.shared.updateModel(modelID, for: sessionID)
+        }
+    }
+
     /// Hide the floating bar and clear any captured target.
     func hide() {
         guard isVisible else { return }
