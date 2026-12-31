@@ -18,7 +18,7 @@ enum SearchProvider: String, CaseIterable, Sendable {
             // Auto-dismiss Google GDPR cookie consent (consent.google.com redirect)
             (function() {
               function dismissConsent() {
-                if (!location.hostname.includes('consent.google')) return false;
+                if (location.hostname !== 'consent.google.com') return false;
                 var btn = document.querySelector('form[action*="/save"] button');
                 if (btn) { btn.click(); return true; }
                 return false;

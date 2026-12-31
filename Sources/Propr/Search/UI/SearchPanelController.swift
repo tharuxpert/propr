@@ -1,8 +1,7 @@
 import AppKit
 import SwiftUI
-import WebKit
 
-/// Read-only lookup UI. Selection capture and gesture routing live outside this class.
+/// Floating lookup UI. Selection capture and gesture routing live outside this class.
 @MainActor
 final class SearchPanelController: NSObject {
     var onDismiss: (() -> Void)?
@@ -15,7 +14,7 @@ final class SearchPanelController: NSObject {
     private let contentView = NSView()
     private let placeholder = NSTextField(labelWithString: "Select text or type a search")
     private let loadingIndicator = NSProgressIndicator()
-    private var webView: WKWebView?
+    private lazy var browser = LookupBrowser(spinner: loadingIndicator)
     private var aiResultView: NSView?
     private var pendingSearch: Task<Void, Never>?
     private var aiTask: Task<Void, Never>?
@@ -80,6 +79,9 @@ final class SearchPanelController: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovableByWindowBackground = true
         panel.acceptsMouseMovedEvents = true
+        panel.onBrowserShortcut = { [weak self] event in
+            self?.browser.toolbar.performShortcut(event) ?? false
+        }
         panel.onCancel = { [weak self] in self?.hide() }
         panel.onResignKey = { [weak self] in self?.hide() }
 
@@ -125,6 +127,13 @@ final class SearchPanelController: NSObject {
         providerTabs.translatesAutoresizingMaskIntoConstraints = false
         background.addSubview(providerTabs)
 
+        browser.onInitialFailure = { [weak self] in
+            self?.showPlaceholder("Couldn’t load results. Press Return to try again.")
+        }
+        let toolbar = browser.toolbar
+        toolbar.translatesAutoresizingMaskIntoConstraints = false
+        background.addSubview(toolbar)
+
         loadingIndicator.style = .spinning
         loadingIndicator.controlSize = .small
         loadingIndicator.isDisplayedWhenStopped = false
@@ -160,6 +169,10 @@ final class SearchPanelController: NSObject {
             providerTabs.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 15),
             providerTabs.topAnchor.constraint(equalTo: separator.bottomAnchor, constant: 9),
             providerTabs.bottomAnchor.constraint(equalTo: contentView.topAnchor, constant: -9),
+            toolbar.leadingAnchor.constraint(equalTo: providerTabs.trailingAnchor, constant: 14),
+            toolbar.trailingAnchor.constraint(equalTo: loadingIndicator.leadingAnchor, constant: -8),
+            toolbar.centerYAnchor.constraint(equalTo: providerTabs.centerYAnchor),
+            toolbar.heightAnchor.constraint(equalToConstant: 26),
             loadingIndicator.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -19),
             loadingIndicator.centerYAnchor.constraint(equalTo: providerTabs.centerYAnchor),
             contentView.leadingAnchor.constraint(equalTo: background.leadingAnchor),
@@ -253,20 +266,8 @@ final class SearchPanelController: NSObject {
             return
         }
 
-        let webView = SearchWebPresentation.makeWebView(for: selectedProvider)
-        webView.navigationDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(webView)
-        NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            webView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
-        ])
-        self.webView = webView
         placeholder.isHidden = true
-        loadingIndicator.startAnimation(nil)
-        webView.load(URLRequest(url: url))
+        browser.show(url, in: contentView)
     }
 
     private func cancelActiveSearch() {
@@ -275,7 +276,7 @@ final class SearchPanelController: NSObject {
         pendingSearch = nil
         aiTask?.cancel()
         aiTask = nil
-        discardWebView()
+        browser.close()
         aiResultView?.removeFromSuperview()
         aiResultView = nil
         loadingIndicator.stopAnimation(nil)
@@ -359,14 +360,6 @@ final class SearchPanelController: NSObject {
         placeholder.isHidden = true
     }
 
-    private func discardWebView() {
-        guard let webView else { return }
-        webView.navigationDelegate = nil
-        webView.stopLoading()
-        webView.removeFromSuperview()
-        self.webView = nil
-    }
-
     private func showPlaceholder(_ message: String) {
         placeholder.stringValue = message
         placeholder.isHidden = false
@@ -395,59 +388,5 @@ extension SearchPanelController: NSTextFieldDelegate {
             return true
         }
         return false
-    }
-}
-
-extension SearchPanelController: WKNavigationDelegate {
-    func webView(
-        _ webView: WKWebView,
-        decidePolicyFor navigationAction: WKNavigationAction
-    ) async -> WKNavigationActionPolicy {
-        guard self.webView === webView, isVisible else { return .cancel }
-        if navigationAction.navigationType == .linkActivated,
-            let url = navigationAction.request.url
-        {
-            if Self.canOpenExternally(url) {
-                NSWorkspace.shared.open(url)
-            }
-            return .cancel
-        }
-        return .allow
-    }
-
-    /// The results page is untrusted web content, so a clicked link is handed to the
-    /// system only when it is an ordinary web link. Anything else (`file:`, `smb:`,
-    /// or another app's URL scheme) could open local files, leak credentials to a
-    /// remote share, or launch apps, so it is dropped.
-    nonisolated static func canOpenExternally(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
-            return false
-        }
-        return !(url.host() ?? "").isEmpty
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard self.webView === webView, isVisible else { return }
-        loadingIndicator.stopAnimation(nil)
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        handleNavigationError(error, from: webView)
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        didFailProvisionalNavigation navigation: WKNavigation!,
-        withError error: Error
-    ) {
-        handleNavigationError(error, from: webView)
-    }
-
-    private func handleNavigationError(_ error: Error, from webView: WKWebView) {
-        guard self.webView === webView, isVisible else { return }
-        guard (error as NSError).code != NSURLErrorCancelled else { return }
-        discardWebView()
-        loadingIndicator.stopAnimation(nil)
-        showPlaceholder("Couldn’t load results. Press Return to try again.")
     }
 }

@@ -11,13 +11,20 @@ struct SearchPanelTests {
         #expect(SearchProvider.allCases == [.google, .ai])
     }
 
-    @Test("Clicked web links open in the browser", arguments: [
+    @Test("Clicked links stay in Lookup unless Command is held", arguments: [
         "https://example.com/page",
         "http://example.com",
         "HTTPS://Example.com/Path",
     ])
     func webLinksOpen(_ link: String) {
-        #expect(SearchPanelController.canOpenExternally(URL(string: link)!))
+        let url = URL(string: link)!
+        #expect(LookupNavigation.route(url, clicked: true, command: false, newWindow: false) == .allow)
+        #expect(LookupNavigation.route(url, clicked: true, command: false, newWindow: true) == .loadHere)
+        for newWindow in [false, true] {
+            #expect(LookupNavigation.route(url, clicked: true, command: true, newWindow: newWindow) == .openExternally)
+        }
+        #expect(LookupNavigation.route(url, clicked: false, command: true, newWindow: false) == .allow)
+        #expect(LookupNavigation.route(url, clicked: false, command: false, newWindow: true) == .cancel)
     }
 
     @Test("Clicked non-web links are dropped", arguments: [
@@ -29,7 +36,11 @@ struct SearchPanelTests {
         "https:///no-host",
     ])
     func nonWebLinksDropped(_ link: String) {
-        #expect(!SearchPanelController.canOpenExternally(URL(string: link)!))
+        let url = URL(string: link)!
+        #expect(!LookupNavigation.isWebURL(url))
+        #expect(LookupNavigation.route(url, clicked: true, command: true, newWindow: false) == .cancel)
+        #expect(LookupNavigation.route(url, clicked: true, command: false, newWindow: true) == .cancel)
+        #expect(LookupNavigation.route(url, clicked: false, command: false, newWindow: false) == .cancel)
     }
 
     @Test("Lookups open on the saved source, and on Google when nothing usable is saved")
