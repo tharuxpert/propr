@@ -40,3 +40,18 @@ struct QuickAIComposerControls: View {
         )
     }
 }
+
+/// Keep the backdrop separate so the editor survives the compact-to-chat transition.
+struct QuickAIComposerBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .circular)
+        shape
+            .fill(Color(nsColor: .windowBackgroundColor))
+            .overlay(shape.fill(scheme == .dark ? Color.white.opacity(0.09) : Color.white))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.13), lineWidth: 1))
+            .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
+            .allowsHitTesting(false)
+    }
+}

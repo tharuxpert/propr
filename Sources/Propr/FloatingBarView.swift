@@ -148,8 +148,15 @@ struct FloatingBarView: View {
             composerRow
                 .padding(.leading, 14)
                 .padding(.trailing, 12)
-                .padding(.top, 10)
-                .padding(.bottom, sessionState.isThreadMode ? 10 : 12)
+                .padding(.top, sessionState.isThreadMode ? 12 : 10)
+                .padding(.bottom, 12)
+                .background {
+                    if sessionState.isThreadMode {
+                        QuickAIComposerBackground()
+                    }
+                }
+                .padding(.horizontal, sessionState.isThreadMode ? 14 : 0)
+                .padding(.bottom, sessionState.isThreadMode ? 12 : 0)
 
             if !sessionState.isThreadMode {
                 if let answer = sessionState.answer {

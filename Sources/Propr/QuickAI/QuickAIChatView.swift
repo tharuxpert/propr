@@ -38,6 +38,12 @@ struct QuickAIChatView: View {
 
     private static let minThreadHeight: CGFloat = 414
     private static let maxThreadHeight: CGFloat = 560
+    // Extend scrolling beneath the input. Extra editor lines grow the panel
+    // normally, and any status banner needs the full space above the input.
+    private var composerOverlap: CGFloat {
+        errorMessage == nil && noticeMessage == nil ? 56 : 0
+    }
+
     private static let bottomAnchorID = "quickai-thread-bottom"
 
     private var headerTitle: String {
@@ -68,8 +74,6 @@ struct QuickAIChatView: View {
             if let noticeMessage {
                 RefineNoticeBanner(message: noticeMessage, onDismiss: onClearNotice)
             }
-
-            Divider().opacity(0.45)
         }
     }
 
@@ -202,7 +206,7 @@ struct QuickAIChatView: View {
                         }
 
                         Color.clear
-                            .frame(height: 1)
+                            .frame(height: 1 + composerOverlap)
                             .id(Self.bottomAnchorID)
                     }
                     .padding(.horizontal, 14)
@@ -218,7 +222,17 @@ struct QuickAIChatView: View {
                     )
                 }
                 .scrollIndicators(.never, axes: .vertical)
-                .frame(height: min(max(threadContentHeight, Self.minThreadHeight), Self.maxThreadHeight))
+                .frame(height: min(max(threadContentHeight, Self.minThreadHeight + composerOverlap),
+                                   Self.maxThreadHeight + composerOverlap))
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        colors: [.clear, Color(nsColor: .windowBackgroundColor)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: composerOverlap)
+                    .allowsHitTesting(false)
+                }
+                .padding(.bottom, -composerOverlap)
                 .onChange(of: messages.count) {
                     scrollToBottom(proxy: proxy, animated: true)
                 }
