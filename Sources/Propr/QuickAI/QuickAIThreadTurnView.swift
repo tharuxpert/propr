@@ -7,14 +7,17 @@ struct QuickAIThreadTurnView: View {
     /// The outer thread normally handles all scrolling.
     private static let unboundedAnswerHeight: CGFloat = 10_000
 
-    // Initial panel width less thread margins, trailing breathing room and bubble padding.
-    @State private var textWidth: CGFloat = 640 - 28 - 40 - 16
+    // Measure the whole turn so a short reply never constrains later streamed text.
+    @State private var turnWidth: CGFloat = 640 - 28
+    private static let bubbleInset: CGFloat = 8
 
     var body: some View {
         let canCopy = item.isComplete && !item.answer.isEmpty
         let content = SearchAnswerFormatter.render(item.answer)
-        let fittedHeight = AnswerTextSizing.height(
-            for: content, width: textWidth, maxHeight: Self.unboundedAnswerHeight)
+        let maxBubbleWidth = floor(turnWidth * 0.74)
+        let textSize = AnswerTextSizing.fittedSize(
+            for: content, maxWidth: maxBubbleWidth - 2 * Self.bubbleInset,
+            maxHeight: Self.unboundedAnswerHeight)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 0) {
@@ -32,8 +35,8 @@ struct QuickAIThreadTurnView: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                agentBubble(content: content, fittedHeight: fittedHeight)
-                    .padding(.trailing, 40)
+                agentBubble(content: content, textSize: textSize)
+                    .frame(maxWidth: maxBubbleWidth, alignment: .leading)
 
                 if canCopy || !item.sources.isEmpty {
                     HStack(spacing: 6) {
@@ -47,6 +50,10 @@ struct QuickAIThreadTurnView: View {
                     .padding(.leading, 2)
                 }
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if width > 0 { turnWidth = width }
         }
     }
 
@@ -86,7 +93,7 @@ struct QuickAIThreadTurnView: View {
     }
 
     @ViewBuilder
-    private func agentBubble(content: NSAttributedString, fittedHeight: CGFloat) -> some View {
+    private func agentBubble(content: NSAttributedString, textSize: CGSize) -> some View {
         Group {
             if !item.isComplete && item.answer.isEmpty {
                 if let query = item.searchingQuery {
@@ -108,24 +115,15 @@ struct QuickAIThreadTurnView: View {
             } else {
                 AnswerTextView(
                     content: content,
-                    fittedHeight: fittedHeight,
+                    fittedHeight: textSize.height,
                     maxHeight: Self.unboundedAnswerHeight,
                     animatesStreaming: !item.isComplete
                 )
-                .frame(height: fittedHeight)
-                .background(
-                    GeometryReader { proxy in
-                        Color.clear
-                            .onAppear { textWidth = proxy.size.width }
-                            .onChange(of: proxy.size.width) { _, width in
-                                textWidth = width
-                            }
-                    }
-                )
+                .frame(width: textSize.width, height: textSize.height)
             }
         }
         // AnswerTextView already supplies 4pt horizontal and 5pt vertical text insets.
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Self.bubbleInset)
         .padding(.vertical, 5)
         .background(Color.primary.opacity(0.055), in: .rect(cornerRadius: 14))
     }

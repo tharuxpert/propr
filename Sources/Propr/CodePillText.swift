@@ -190,17 +190,23 @@ enum AnswerTextSizing {
     static let verticalInset: CGFloat = 5
 
     static func height(for content: NSAttributedString, width: CGFloat, maxHeight: CGFloat) -> CGFloat {
-        guard content.length > 0, width > 0 else { return 0 }
+        fittedSize(for: content, maxWidth: width, maxHeight: maxHeight).height
+    }
+
+    static func fittedSize(for content: NSAttributedString, maxWidth: CGFloat, maxHeight: CGFloat) -> NSSize {
+        guard content.length > 0, maxWidth > horizontalInset * 2 else { return .zero }
         let storage = NSTextStorage(attributedString: content)
         let layout = NSLayoutManager()
         storage.addLayoutManager(layout)
         let container = NSTextContainer(size: NSSize(
-            width: width - horizontalInset * 2, height: .greatestFiniteMagnitude))
+            width: maxWidth - horizontalInset * 2, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
         layout.ensureLayout(for: container)
         let used = layout.usedRect(for: container)
-        return min(max(0, used.height + verticalInset * 2), maxHeight)
+        // Include indentation and round outward so the final glyph still fits.
+        let width = min(maxWidth, ceil(used.maxX + horizontalInset * 2))
+        return NSSize(width: width, height: min(used.height + verticalInset * 2, maxHeight))
     }
 }
 

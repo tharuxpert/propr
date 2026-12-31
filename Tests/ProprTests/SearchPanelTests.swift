@@ -412,6 +412,22 @@ struct SearchPanelTests {
     }
 
     @MainActor
+    @Test("Reply widths follow the longest line and wrap within the available space")
+    func answerBubbleSizing() {
+        let short = SearchAnswerFormatter.render("Yes.")
+        let small = AnswerTextSizing.fittedSize(for: short, maxWidth: 425, maxHeight: 1000)
+        #expect(small.width > 0 && small.width < 60)
+        for text in ["A longer sentence.\nYes.", String(repeating: "Some text with **emphasis**. ", count: 8),
+                     "- An indented list item that wraps onto another line in the narrow panel."] {
+            let content = SearchAnswerFormatter.render(text)
+            let size = AnswerTextSizing.fittedSize(for: content, maxWidth: 240, maxHeight: 1000)
+            #expect(size.width > small.width && size.width <= 240)
+            #expect(size.height > small.height)
+            #expect(AnswerTextSizing.height(for: content, width: size.width, maxHeight: 1000) == size.height)
+        }
+    }
+
+    @MainActor
     @Test("Answer height hugs short text and caps long text")
     func answerTextSizing() {
         let short = SearchAnswerFormatter.render("Hello.")
