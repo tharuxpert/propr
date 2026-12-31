@@ -115,13 +115,23 @@ struct ToolCallingStreamTests {
         _ = try JSONSerialization.data(withJSONObject: req.payload)
     }
 
-    @Test("ask system prompt includes the current date")
-    func askSystemPromptIncludesCurrentDate() {
-        var req = makeRequest(intent: .ask, enableWebSearchTool: true)
-        req.currentDate = Date(timeIntervalSince1970: 1_797_811_200)  // 2026-12-21 UTC
-        let expectedDate = req.currentDate.formatted(date: .complete, time: .omitted)
+    @Test("Ask includes local time and fractional UTC offsets without search")
+    func localTimeWithoutSearch() throws {
+        var req = makeRequest(intent: .ask, enableWebSearchTool: false)
+        req.currentDate = Date(timeIntervalSince1970: 1_797_811_200)
+        req.timeZone = try #require(TimeZone(identifier: "Asia/Colombo"))
+        #expect(req.systemPrompt.contains("Monday, December 21, 2026, 05:30:00 (UTC+05:30)"))
+        #expect(req.systemPrompt.contains("Time zone: Asia/Colombo"))
+    }
 
-        #expect(req.systemPrompt.contains("Today is \(expectedDate)."))
-        #expect(req.systemPrompt.contains("Never ask the user for today's date"))
+    @Test("Ask with search uses the local calendar day and date-specific daylight saving offset")
+    func daylightSavingTime() throws {
+        var req = makeRequest(intent: .ask, enableWebSearchTool: true)
+        req.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        req.currentDate = Date(timeIntervalSince1970: 1_797_811_200)
+        #expect(req.systemPrompt.contains("Sunday, December 20, 2026, 19:00:00 (UTC-05:00)"))
+        req.currentDate = Date(timeIntervalSince1970: 1_782_864_000)
+        #expect(req.systemPrompt.contains("Tuesday, June 30, 2026, 20:00:00 (UTC-04:00)"))
+        #expect(req.systemPrompt.contains("Time zone: America/New_York"))
     }
 }

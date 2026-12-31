@@ -59,9 +59,17 @@ struct ChatCompletionRequest {
     /// Additional tool-calling turn messages (assistant `tool_calls` and `tool`
     /// results) appended after `messages`.
     var extraToolMessages: [[String: Any]] = []
-    /// Local date injected into Ask-mode system prompts so the model knows "today"
-    /// and does not ask the user for the date before searching.
+    /// Snapshot both values per request, including follow-ups after a timezone change.
     var currentDate: Date = Date()
+    var timeZone: TimeZone = .current
+
+    private var localTimeContext: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "EEEE, MMMM d, yyyy, HH:mm:ss ('UTC'xxx)"
+        return "User’s local time at request: \(formatter.string(from: currentDate)). Time zone: \(timeZone.identifier)."
+    }
 
     /// Whether there is existing text to work on, as opposed to a request to write
     /// something from scratch.
@@ -161,8 +169,8 @@ struct ChatCompletionRequest {
 
     static let webSearchToolInstruction = """
         You have a `web_search` tool for live events, current facts, documentation, or anything \
-        that may have changed recently. Never ask the user for today's date — use the current \
-        date above and call `web_search` directly whenever checking recent or time-sensitive \
+        that may have changed recently. Use the local time above for the user's date, time, \
+        and time zone without searching. Call `web_search` directly when checking other time-sensitive \
         facts. For recent releases, announcements, or breaking events, pass `topic: "news"` and \
         an appropriate `time_range` (e.g. `"week"` or `"month"`). Prefer more recently published \
         sources over older ones, and cite sources clearly with titles and links when referencing \
@@ -171,8 +179,7 @@ struct ChatCompletionRequest {
 
     private var intentPrompt: String {
         if intent == .ask {
-            let dateLine = "Today is \(currentDate.formatted(date: .complete, time: .omitted))."
-            var prompt = Self.askSystemPrompt + "\n\n" + dateLine
+            var prompt = Self.askSystemPrompt + "\n\n" + localTimeContext
             if enableWebSearchTool {
                 prompt += "\n\n" + Self.webSearchToolInstruction
             }
