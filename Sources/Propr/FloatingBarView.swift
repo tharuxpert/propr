@@ -166,7 +166,9 @@ struct FloatingBarView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        // The panel itself is borderless and clear; the backdrop and rounding live here.
+        // Keep the thread, header and composer on one opaque surface above the
+        // window glass. The compact bar still uses its translucent backdrop.
+        .background(sessionState.isThreadMode ? Color(nsColor: .windowBackgroundColor) : Color.clear)
         .modifier(
             FloatingBarSurface(
                 cornerRadius: Self.cornerRadius,

@@ -35,7 +35,6 @@ struct QuickAIChatView: View {
 
     @State private var isHistoryPresented = false
     @State private var threadContentHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private static let minThreadHeight: CGFloat = 414
     private static let maxThreadHeight: CGFloat = 560
@@ -61,7 +60,6 @@ struct QuickAIChatView: View {
             Divider().opacity(0.45)
 
             threadArea
-                .background(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.87))
 
             if let errorMessage {
                 RefineErrorBanner(message: errorMessage, onDismiss: onClearError)
