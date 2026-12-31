@@ -305,7 +305,10 @@ extension FloatingBarController {
         newPanel.isOpaque = false
         newPanel.ignoresMouseEvents = false
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        newPanel.isMovableByWindowBackground = true  // makes the whole bar draggable
+        // macOS 14 needs AppKit background dragging. Later versions use the header gesture.
+        if #unavailable(macOS 15.0) {
+            newPanel.isMovableByWindowBackground = true
+        }
 
         // We rely on .nonactivatingPanel style + not calling makeKeyAndOrderFront in ways that activate us.
         // canBecomeKey is get-only on NSWindow in this SDK; the style mask is the correct signal.

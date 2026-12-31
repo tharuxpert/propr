@@ -82,6 +82,7 @@ struct QuickAIChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             headerBar
+                .modifier(DraggablePanelHeader())
 
             Divider().opacity(0.45)
 

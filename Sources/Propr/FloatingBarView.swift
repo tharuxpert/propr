@@ -170,6 +170,7 @@ struct FloatingBarView: View {
                         .padding(.leading, 14)
                         .padding(.trailing, 12)
                         .padding(.top, 12)
+                        .modifier(DraggablePanelHeader())
 
                     composerRow
                         .padding(.leading, 14)
@@ -193,7 +194,6 @@ struct FloatingBarView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .modifier(DraggablePanel())
         // The panel itself is borderless and clear; the backdrop and rounding live here.
         .modifier(
             FloatingBarSurface(
