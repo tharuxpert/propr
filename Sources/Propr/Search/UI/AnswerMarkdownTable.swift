@@ -12,9 +12,9 @@ enum AnswerMarkdownTable {
 
         let table = NSTextTable()
         table.numberOfColumns = header.count
-        table.layoutAlgorithm = .fixed
+        table.layoutAlgorithm = .fixedLayoutAlgorithm
         table.collapsesBorders = true
-        table.setContentWidth(100, type: .percentage)
+        table.setContentWidth(100, type: .percentageValueType)
         let output = NSMutableAttributedString()
         let alignments = divider.map { marker -> NSTextAlignment in
             if marker.hasSuffix(":") { return marker.hasPrefix(":") ? .center : .right }
@@ -26,8 +26,8 @@ enum AnswerMarkdownTable {
             for column in header.indices {
                 let block = NSTextTableBlock(
                     table: table, startingRow: row, rowSpan: 1, startingColumn: column, columnSpan: 1)
-                block.setWidth(5, type: .absolute, for: .padding)
-                block.setWidth(0.5, type: .absolute, for: .border)
+                block.setWidth(5, type: .absoluteValueType, for: .padding)
+                block.setWidth(0.5, type: .absoluteValueType, for: .border)
                 block.setBorderColor(.separatorColor)
                 if row == 0 { block.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07) }
                 let paragraph = NSMutableParagraphStyle()
